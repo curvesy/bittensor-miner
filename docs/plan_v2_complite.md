@@ -1,5 +1,672 @@
 # BitMind SN34 Discriminator Plan V2 Complete
 
+## V3 Upgrade Note
+This file was upgraded after reviewing `docs/whatismiss.md`.
+The first version was strategically correct but not implementation-grade enough.
+This version keeps the original direction and adds concrete build artifacts, exact scripts, exact configs, exact commands, precise data handling, model gates, and operational automation.
+The plan now treats the miner as a 2026 production ML system, not only a training idea.
+The most important additions are:
+1. LoRA-first DINOv3 adaptation for the first competitive model.
+2. A frozen-backbone and linear-probe baseline before expensive tuning.
+3. Brier-aware training and calibration because SN34 score heavily rewards calibration.
+4. A structured 4-level distortion curriculum instead of generic augmentation.
+5. HEDGE-style multi-route ensemble as the V2/V3 target.
+6. A model registry, data registry, and benchmark registry.
+7. On-chain and `gascli d perf` monitoring after push.
+8. A real Day 1 to Day 30 execution schedule with file-level tasks.
+9. A concrete data acquisition plan covering GASBench public config sources.
+10. A strict push/no-push decision system.
+
+## V3 Research Update
+The 2026 image-forensics research direction supports DINOv3 as the main image backbone.
+The April 2026 paper "DINOv3 Beats Specialized Detectors" reports DINOv3 with LoRA adaptation as a strong baseline for image forensics and says LoRA outperformed full fine-tuning across tested backbone scales in that setup.
+That paper is localization-focused, not exactly SN34 binary classification, so use it as strong guidance rather than proof that LoRA always wins on SN34.
+The November 2025 paper "Rethinking Cross-Generator Image Forgery Detection through DINOv3" supports the value of frozen DINOv3 representations and small linear probes for cross-generator generalization.
+The NTIRE 2026 challenge report supports multi-DINOv3, high-resolution, distortion-robust ensembles for robust AI-generated image detection.
+The HEDGE 2026 paper supports structured heterogeneity: staged DINOv3 route, high-resolution route, and MetaCLIP2 route with logit fusion.
+For this project, the practical conclusion is:
+Start with frozen DINOv3 + linear probe.
+Then move to DINOv3 + LoRA.
+Then add a second DINOv3 robustness/high-resolution expert.
+Then optionally add a heterogeneous CLIP/MetaCLIP branch if runtime allows.
+Do not start with full fine-tuning unless LoRA and partial tuning fail.
+Do not start with a giant 7B model unless you can afford the training and benchmark runtime.
+Use DINOv3-Large as the realistic first serious model.
+Use DINOv3-Huge or 7B only as later rented-GPU experiments.
+
+## V3 Specific System Architecture
+The project should be built as a model factory with six subsystems.
+Subsystem 1 is data acquisition.
+Subsystem 2 is manifest and deduplication.
+Subsystem 3 is training.
+Subsystem 4 is calibration and evaluation.
+Subsystem 5 is packaging and submission.
+Subsystem 6 is monitoring and weekly refresh.
+Every subsystem should write artifacts to disk.
+Every artifact should be versioned.
+Every model should be reproducible from configs and manifests.
+Every benchmark result should point back to the model package and data manifest.
+No manual one-off notebook should be required for a normal retrain cycle.
+
+## V3 Exact Project Tree
+Create the project tree below.
+Use this tree before training the first serious model.
+
+```text
+sn34_discriminator/
+├── README.md
+├── pyproject.toml
+├── .env.example
+├── configs/
+│   ├── data/
+│   │   ├── image_tier0_gasstation.yaml
+│   │   ├── image_tier1_core.yaml
+│   │   ├── image_tier2_broad.yaml
+│   │   ├── video_tier1_core.yaml
+│   │   └── audio_tier1_core.yaml
+│   ├── train/
+│   │   ├── image_v0_tiny.yaml
+│   │   ├── image_v1_frozen_probe.yaml
+│   │   ├── image_v15_dinov3_lora.yaml
+│   │   ├── image_v2_two_expert.yaml
+│   │   └── image_v3_hedge_route.yaml
+│   ├── model/
+│   │   ├── package_image_288.yaml
+│   │   ├── package_image_448.yaml
+│   │   └── package_video_16f.yaml
+│   └── benchmark/
+│       ├── gasbench_debug.yaml
+│       ├── gasbench_small.yaml
+│       ├── gasbench_full.yaml
+│       └── gasbench_gasstation_only.yaml
+├── src/
+│   ├── sn34disc/
+│   │   ├── __init__.py
+│   │   ├── data/
+│   │   │   ├── build_manifest.py
+│   │   │   ├── download_hf.py
+│   │   │   ├── dedupe_images.py
+│   │   │   ├── sample_balanced.py
+│   │   │   └── transforms.py
+│   │   ├── models/
+│   │   │   ├── dinov3_binary.py
+│   │   │   ├── dinov3_lora.py
+│   │   │   ├── two_expert_image.py
+│   │   │   ├── hedge_image.py
+│   │   │   └── calibrator.py
+│   │   ├── training/
+│   │   │   ├── train_image.py
+│   │   │   ├── losses.py
+│   │   │   ├── metrics.py
+│   │   │   ├── validate.py
+│   │   │   └── hard_negative_mining.py
+│   │   ├── packaging/
+│   │   │   ├── export_safetensors.py
+│   │   │   ├── render_model_py.py
+│   │   │   ├── render_model_config.py
+│   │   │   └── zip_package.py
+│   │   ├── benchmark/
+│   │   │   ├── run_gasbench.py
+│   │   │   ├── parse_results.py
+│   │   │   └── compare_runs.py
+│   │   └── monitoring/
+│   │       ├── gascli_perf.py
+│   │       ├── metagraph_snapshot.py
+│   │       └── weekly_report.py
+├── scripts/
+│   ├── 00_setup_env.sh
+│   ├── 01_make_dirs.sh
+│   ├── 02_build_image_manifest.sh
+│   ├── 03_train_image_v1.sh
+│   ├── 04_calibrate_image.sh
+│   ├── 05_package_image.sh
+│   ├── 06_gasbench_image.sh
+│   ├── 07_push_image.sh
+│   └── 08_weekly_refresh.sh
+├── packages/
+│   ├── image_detector_v0/
+│   ├── image_detector_v1/
+│   └── image_detector_v2/
+├── artifacts/
+│   ├── manifests/
+│   ├── checkpoints/
+│   ├── calibration/
+│   ├── packages/
+│   ├── benchmarks/
+│   ├── reports/
+│   └── registry/
+└── docs/
+    ├── model_cards/
+    ├── data_cards/
+    └── runbooks/
+```
+
+## V3 Environment Variables
+Create `.env.example`.
+It should define `SN34_ROOT=/home/sina/projects/BitMind_discriminator`.
+It should define `BITMIND_REPO=/home/sina/projects/BitMind_discriminator/bitmind-subnet`.
+It should define `GASBENCH_REPO=/home/sina/projects/BitMind_discriminator/gasbench`.
+It should define `PROJECT_ROOT=/home/sina/projects/BitMind_discriminator/sn34_discriminator`.
+It should define `DATA_ROOT=/data/sn34`.
+It should define `HF_HOME=/data/sn34/hf_cache`.
+It should define `HF_DATASETS_CACHE=/data/sn34/hf_cache/datasets`.
+It should define `HUGGINGFACE_HUB_CACHE=/data/sn34/hf_cache/hub`.
+It should define `GASBENCH_CACHE=/data/sn34/gasbench_cache`.
+It should define `WALLET_NAME=`.
+It should define `WALLET_HOTKEY=`.
+It should define `NETUID=34`.
+It should define `CHAIN_ENDPOINT=finney`.
+Do not commit real wallet secrets.
+Do not commit Hugging Face tokens.
+Load secrets from local environment only.
+
+## V3 Day 1 Deliverables
+Day 1 deliverable 1 is a working BitMind CLI.
+Day 1 deliverable 2 is a working GASBench CLI.
+Day 1 deliverable 3 is a valid V0 Safetensors image package.
+Day 1 deliverable 4 is a successful `gasbench --debug` run.
+Day 1 deliverable 5 is a written environment report.
+No training should start until V0 package mechanics work.
+
+## V3 Day 1 Commands
+Run `cd /home/sina/projects/BitMind_discriminator/bitmind-subnet`.
+Run `./install.sh --no-system-deps`.
+Run `source .venv/bin/activate`.
+Run `gascli --help`.
+Run `gascli d push --help`.
+Run `gascli d perf --help`.
+Run `cd /home/sina/projects/BitMind_discriminator/gasbench`.
+Run `pip install -e .`.
+Run `gasbench --help`.
+Run `gasbench run --help`.
+Run `cd /home/sina/projects/BitMind_discriminator`.
+Run `mkdir -p sn34_discriminator`.
+Run the future script `scripts/01_make_dirs.sh`.
+Create V0 package under `sn34_discriminator/packages/image_detector_v0`.
+Run `gasbench run --image-model sn34_discriminator/packages/image_detector_v0 --debug --cache-dir /data/sn34/gasbench_cache --results-dir sn34_discriminator/artifacts/benchmarks`.
+
+## V3 V0 Package Specification
+V0 exists only to validate packaging.
+V0 should be a tiny CNN.
+V0 should not be pushed.
+V0 should be fast.
+V0 should use `model_config.yaml`.
+V0 should use `model.py`.
+V0 should use `model.safetensors`.
+V0 should output `[B, 2]` logits.
+V0 should normalize `uint8` input internally.
+V0 should define `load_model(weights_path, num_classes=2)`.
+V0 should have no blocked imports.
+V0 should use only `torch`, `torch.nn`, and `safetensors.torch`.
+V0 should pass `gasbench --debug`.
+
+## V3 Day 2 Deliverables
+Day 2 deliverable 1 is an image dataset manifest.
+Day 2 deliverable 2 is a small curated train split.
+Day 2 deliverable 3 is a small curated validation split.
+Day 2 deliverable 4 is a frozen DINOv3 feature baseline or linear probe plan.
+Day 2 deliverable 5 is local metric code matching SN34 formula.
+Do not train LoRA until the manifest and metrics are correct.
+
+## V3 Data Manifest Schema
+Every row in the image manifest must include `sample_id`.
+Every row must include `local_path` or resolvable remote reference.
+Every row must include `dataset_name`.
+Every row must include `dataset_repo`.
+Every row must include `source_format`.
+Every row must include `media_type_original`.
+Every row must include `label_binary`.
+Every row must include `split`.
+Every row must include `sha256` if file is local.
+Every row should include `phash` for images.
+Every row should include `width`.
+Every row should include `height`.
+Every row should include `file_size_bytes`.
+Every row should include `hf_revision` if known.
+Every row should include `gasstation_iso_week` if available.
+Every row should include `generator_hotkey` if available.
+Every row should include `generator_model` if available.
+Every row should include `created_at` if available.
+Every row should include `license_note` if available.
+
+## V3 Data Manifest Example
+Use Parquet as the primary manifest format.
+Use CSV only for inspection.
+Use JSONL only for streaming logs.
+
+```text
+sample_id: image::gasstation-generated-images::000000123
+local_path: /data/sn34/raw/image/gasstation/gs-images-v3/...
+dataset_name: gasstation-generated-images
+dataset_repo: gasstation/gs-images-v3
+source_format: parquet
+media_type_original: synthetic
+label_binary: 1
+split: train
+sha256: ...
+phash: ...
+width: 1024
+height: 1024
+hf_revision: ...
+gasstation_iso_week: 2026-W17
+generator_hotkey: ...
+generator_model: ...
+```
+
+## V3 Day 2 Data Pull Order
+First pull `gasstation/gs-images-v3`.
+Second pull `nlphuji/flickr30k`.
+Third pull `bitmind/Dalle-3-1M`.
+Fourth pull `bitmind/JourneyDB`.
+Fifth pull `bitmind/face-swap`.
+Sixth pull `bitmind/bm-eidon-image`.
+Seventh pull `drawthingsai/megalith-10m`.
+Eighth pull `bitmind/GenImage_MidJourney`.
+Ninth pull `bitmind/klingai-images`.
+Tenth pull `bitmind/ideogram-27k`.
+Stop after enough data for first training run.
+Do not wait for all 104 image datasets to download before training.
+Build the pipeline with a small but diverse set first.
+
+## V3 Initial Image Dataset Caps
+For V1, cap `gasstation/gs-images-v3` at 50000 samples.
+For V1, cap real data at 50000 samples.
+For V1, cap non-GAS synthetic data at 50000 samples.
+For V1, cap semisynthetic data at 10000 to 25000 samples if available.
+For V1, validation should have at least 5000 samples.
+For V1, validation should include at least 1000 GAS-Station samples.
+For V1, validation should include at least 1000 real samples.
+For V1, validation should include at least 1000 non-GAS synthetic samples.
+For V1, validation should include semisynthetic if available.
+Increase caps only after V1 trains correctly.
+
+## V3 Day 3 Deliverables
+Day 3 deliverable 1 is a frozen DINOv3 baseline.
+Day 3 deliverable 2 is local validation metrics.
+Day 3 deliverable 3 is one checkpoint.
+Day 3 deliverable 4 is a model card draft.
+Day 3 deliverable 5 is a failure report.
+This model may be weak.
+The purpose is to prove DINOv3 features and metrics.
+
+## V3 Frozen DINOv3 Baseline
+Freeze the DINOv3 backbone.
+Train only a binary linear or MLP head.
+Use pooled features from CLS and/or patch-average tokens.
+Use binary cross entropy or cross entropy.
+Use balanced sampler.
+Use moderate augmentation only.
+Train for 1 to 3 epochs.
+Save checkpoint.
+Evaluate on validation splits.
+Compute MCC.
+Compute Brier.
+Compute SN34 approximation.
+Compute per-dataset accuracy.
+Use this as V1.0 baseline.
+
+## V3 Day 4 Deliverables
+Day 4 deliverable 1 is DINOv3 + LoRA training.
+Day 4 deliverable 2 is Brier-aware loss.
+Day 4 deliverable 3 is robust validation.
+Day 4 deliverable 4 is hard-negative mining output.
+Day 4 deliverable 5 is V1.5 candidate checkpoint.
+
+## V3 LoRA Strategy
+Use LoRA for the first competitive DINOv3 adaptation.
+Use frozen base weights.
+Train LoRA adapters and the classification head.
+Start with LoRA rank 16 or 32.
+Start with LoRA alpha 32 or 64.
+Apply LoRA to attention projection layers first.
+Do not LoRA every layer until runtime and memory are understood.
+Save adapter weights in a way that can be merged for packaging.
+For final package simplicity, prefer merged weights if feasible.
+If using PEFT in training, confirm submitted `model.py` can load without forbidden or unavailable behavior.
+Avoid relying on training-only PEFT code in the submitted package unless allowed and tested.
+
+## V3 Brier-Aware Loss
+Use cross entropy as the base loss.
+Add focal loss if easy examples dominate.
+Add Brier loss on softmax probability for synthetic class.
+Use total loss `loss = ce + lambda_brier * brier + lambda_focal * focal_optional`.
+Start with `lambda_brier = 0.25`.
+Increase to `0.5` if calibration is poor.
+Do not over-optimize Brier at the expense of MCC.
+Use validation SN34 score for checkpoint selection.
+Use temperature scaling after training regardless of Brier-aware loss.
+
+## V3 Local SN34 Metric
+Convert logits to probabilities with softmax.
+Use probability of class 1 as synthetic probability.
+Compute binary predictions using argmax.
+Compute MCC on labels and predictions.
+Compute Brier as mean squared error between synthetic probability and binary label.
+Normalize MCC as `((MCC + 1) / 2) ** 1.2`.
+Normalize Brier as `max(0, (0.25 - Brier) / 0.25) ** 1.8`.
+Compute `sn34 = sqrt(mcc_norm * brier_norm)`.
+Report this at every validation epoch.
+Select checkpoints by this metric, not only accuracy.
+
+## V3 Day 5 Deliverables
+Day 5 deliverable 1 is the 4-level distortion curriculum.
+Day 5 deliverable 2 is V1.6 robustness-trained checkpoint.
+Day 5 deliverable 3 is a calibration temperature.
+Day 5 deliverable 4 is a calibrated package directory.
+Day 5 deliverable 5 is a local benchmark debug result.
+
+## V3 4-Level Distortion Curriculum
+Level 0 is clean image.
+Level 1 is one light distortion.
+Level 2 is one to three moderate distortions.
+Level 3 is three to six mixed distortions.
+Level 4 is fixed heavy realistic distortions.
+Light distortions include JPEG quality 75 to 95.
+Light distortions include mild resize.
+Light distortions include tiny Gaussian noise.
+Moderate distortions include JPEG quality 45 to 85.
+Moderate distortions include blur sigma 0.5 to 1.5.
+Moderate distortions include random resized crop.
+Moderate distortions include downscale-upscale.
+Heavy distortions include JPEG quality 25 to 60.
+Heavy distortions include blur sigma 1.0 to 3.0.
+Heavy distortions include stronger downscale-upscale.
+Heavy distortions include color and brightness shifts.
+Heavy distortions include crop plus recompression.
+Do not use unrealistic corruptions that destroy useful signal.
+Expert A trains on Levels 0 through 3.
+Expert B trains on Levels 1 through 4.
+High-resolution expert trains more on Levels 2 through 4.
+
+## V3 Day 6 Deliverables
+Day 6 deliverable 1 is `gasbench --debug` pass.
+Day 6 deliverable 2 is `gasbench --small` pass.
+Day 6 deliverable 3 is `gasbench --gasstation-only` result.
+Day 6 deliverable 4 is `gasbench --full` result if time allows.
+Day 6 deliverable 5 is a per-dataset failure table.
+Day 6 deliverable 6 is a push decision.
+
+## V3 Gasbench Result Parser
+Parse `results.json`.
+Parse `records.parquet`.
+Extract overall score.
+Extract accuracy.
+Extract MCC.
+Extract Brier.
+Extract SN34.
+Extract average inference time.
+Extract p95 inference time.
+Extract per-dataset accuracy.
+Extract per-source accuracy.
+Extract skipped samples.
+Extract errors.
+Export `failure_cases.parquet`.
+Export `per_dataset_failures.csv`.
+Export `score_summary.md`.
+
+## V3 Day 7 Deliverables
+Day 7 deliverable 1 is final package ZIP.
+Day 7 deliverable 2 is a final preflight benchmark.
+Day 7 deliverable 3 is a recorded package hash.
+Day 7 deliverable 4 is a push script.
+Day 7 deliverable 5 is a monitoring script.
+Day 7 deliverable 6 is a go/no-go decision.
+Push only on go.
+
+## V3 Preflight Script Behavior
+Script name should be `scripts/preflight_image.sh`.
+It should verify package directory exists.
+It should verify `model_config.yaml` exists.
+It should verify `model.py` exists.
+It should verify `.safetensors` exists.
+It should run `gasbench --debug`.
+It should run `gasbench --small`.
+It should check `results.json`.
+It should fail if benchmark failed.
+It should fail if small accuracy is below threshold.
+It should fail if Brier is unacceptable.
+It should zip the package.
+It should compute SHA256 of ZIP.
+It should write an artifact registry row.
+It should print the exact push command.
+It should not push automatically unless `--push` is explicitly passed.
+
+## V3 On-Chain And Network Monitoring
+Use `gascli d perf` as the primary performance source.
+Record active benchmark run IDs.
+Record status values.
+Record modality.
+Record vertical.
+Record SN34 score.
+Record MCC.
+Record Brier.
+Record start time.
+Record time since start.
+Use Bittensor metagraph snapshots for UID and registration state.
+Use Taostats manually or via API only if available and allowed.
+Do not overcomplicate on-chain analytics before first push.
+After first push, monitor daily.
+After every new round, monitor score changes.
+
+## V3 Push Automation Rules
+Never push from a training script.
+Never push an unregistered artifact.
+Never push a model without benchmark records.
+Never push if package hash is missing.
+Never push if local result is worse than deployed result.
+Never push if only accuracy improved but SN34 worsened.
+Never push if Brier regressed materially.
+Push manually after preflight.
+Automate everything before push.
+Keep the final push human-approved.
+
+## V3 V2 Two-Expert Build Plan
+Expert A is V1.5 LoRA DINOv3-Large at 288.
+Expert B is DINOv3-Large at 448 if GPU allows.
+Expert B can also be 384 if 448 is too slow.
+Expert B trains on harder distortions.
+Expert B overweights semisynthetic and GAS-Station.
+Both experts output binary logits.
+Fusion is weighted logit average.
+Initial weights are A `0.55`, B `0.45`.
+Tune weights on validation.
+Apply temperature scaling after fusion.
+Package as one model.
+Benchmark runtime before pushing.
+
+## V3 V3 HEDGE-Style Build Plan
+Route A is staged DINOv3 detector.
+Route A starts from V1.5.
+Route A gets data expansion.
+Route A gets augmentation escalation.
+Route B is high-resolution DINOv3.
+Route B focuses on fine-grained artifacts.
+Route C is heterogeneous CLIP or MetaCLIP branch.
+Route C is added only if package/runtime allows.
+Fusion is logit-space weighted average.
+Optional gate suppresses outlier branch logits.
+Optional gate corrects majority-dominated fusion errors.
+This is not a Day 1 system.
+This is the month 2 target.
+
+## V3 Data Registry
+Create `artifacts/registry/data_registry.parquet`.
+Each row should represent a dataset ingestion event.
+Record dataset repo.
+Record dataset name.
+Record modality.
+Record media type.
+Record source format.
+Record HF revision.
+Record local path.
+Record sample count.
+Record downloaded bytes.
+Record ingestion time.
+Record manifest path.
+Record notes.
+Never rely on memory for what data was used.
+
+## V3 Model Registry
+Create `artifacts/registry/model_registry.jsonl`.
+Each row should represent one trained model.
+Record model ID.
+Record parent model ID.
+Record architecture.
+Record backbone.
+Record resolution.
+Record training config path.
+Record data manifest path.
+Record checkpoint path.
+Record calibration path.
+Record package path.
+Record package hash.
+Record local validation metrics.
+Record GASBench metrics.
+Record push status.
+Record network run ID if available.
+
+## V3 Benchmark Registry
+Create `artifacts/registry/benchmark_registry.jsonl`.
+Each row should represent one benchmark run.
+Record run ID.
+Record model ID.
+Record package path.
+Record gasbench mode.
+Record command.
+Record result directory.
+Record started time.
+Record finished time.
+Record status.
+Record accuracy.
+Record MCC.
+Record Brier.
+Record SN34.
+Record average inference time.
+Record p95 inference time.
+
+## V3 Exact Go/No-Go Thresholds
+For V0, go means debug completes.
+For V1 internal, go means validation SN34 beats random baseline clearly.
+For V1 package, go means debug completes and small completes.
+For first push, go means small accuracy is above entrance threshold and Brier is materially better than random.
+For competitive push, go means full SN34 improves over previous package.
+For weekly push, go means new full or targeted score improves without major Brier regression.
+No-go if package fails static requirements.
+No-go if inference times are extreme.
+No-go if semisynthetic false negatives explode.
+No-go if real false positives explode.
+
+## V3 Concrete Week 1 Schedule
+Day 1 morning: install and validate CLIs.
+Day 1 afternoon: build V0 package.
+Day 1 evening: run GASBench debug on V0.
+Day 2 morning: build data directories and env file.
+Day 2 afternoon: create image manifest builder.
+Day 2 evening: ingest small Tier 0 and Tier 1 image data.
+Day 3 morning: implement local metrics.
+Day 3 afternoon: train frozen DINOv3 probe.
+Day 3 evening: validate and write failure report.
+Day 4 morning: implement LoRA model.
+Day 4 afternoon: train V1.5.
+Day 4 evening: run validation and hard negative mining.
+Day 5 morning: implement 4-level augmentations.
+Day 5 afternoon: train robustness LoRA.
+Day 5 evening: temperature-scale and package.
+Day 6 morning: run GASBench debug.
+Day 6 afternoon: run GASBench small.
+Day 6 evening: parse results.
+Day 7 morning: run GAS-only or full.
+Day 7 afternoon: package final candidate.
+Day 7 evening: decide push or hold.
+
+## V3 Concrete Week 2 Schedule
+Day 8: fix worst per-dataset failure.
+Day 9: expand data with more real domains.
+Day 10: expand data with more synthetic generators.
+Day 11: retrain LoRA with hard negatives.
+Day 12: calibrate and benchmark.
+Day 13: package V1.6.
+Day 14: push if gates pass.
+If V1.6 does not beat V1.5 locally, do not push.
+
+## V3 Concrete Week 3 Schedule
+Day 15: start Expert B high-resolution route.
+Day 16: train Expert B on hard distortion.
+Day 17: validate Expert B separately.
+Day 18: implement two-expert package.
+Day 19: tune fusion weights.
+Day 20: calibrate fused model.
+Day 21: GASBench full and decision.
+
+## V3 Concrete Week 4 Schedule
+Day 22: monitor network result.
+Day 23: pull fresh GAS-Station data.
+Day 24: run hard-negative mining from latest local benchmark.
+Day 25: retrain best route.
+Day 26: benchmark.
+Day 27: push if improved.
+Day 28: begin video baseline only if image workflow is stable.
+Day 29: document all model cards.
+Day 30: review economics and next target.
+
+## V3 Specific Data Cards To Write
+Write a data card for `gasstation/gs-images-v3`.
+Write a data card for core real datasets.
+Write a data card for core synthetic datasets.
+Write a data card for semisynthetic datasets.
+Each data card should list dataset path.
+Each data card should list media type.
+Each data card should list sample count used.
+Each data card should list filtering rules.
+Each data card should list known risks.
+Each data card should list split policy.
+Each data card should list license concerns if known.
+
+## V3 Specific Model Cards To Write
+Write a model card for V0.
+Write a model card for V1 frozen probe.
+Write a model card for V1.5 LoRA.
+Write a model card for V2 two-expert.
+Each model card should list architecture.
+Each model card should list training data manifest.
+Each model card should list training config.
+Each model card should list validation metrics.
+Each model card should list GASBench metrics.
+Each model card should list calibration method.
+Each model card should list package hash.
+Each model card should list push status.
+
+## V3 Risk Register
+Risk: LoRA research may not transfer perfectly from localization to SN34 binary classification.
+Mitigation: compare frozen probe, LoRA, and partial fine-tune on same validation.
+Risk: DINOv3 implementation may not package cleanly in GASBench sandbox.
+Mitigation: test packaging before long training.
+Risk: two-expert model may be too slow.
+Mitigation: benchmark V2 debug before full.
+Risk: high resolution may exceed memory.
+Mitigation: use 384 before 448 or 512.
+Risk: Brier improves while MCC drops.
+Mitigation: select by SN34, not Brier alone.
+Risk: public benchmark overfit.
+Mitigation: keep internal holdouts and GAS recent split.
+Risk: private holdout mismatch.
+Mitigation: maximize generator and domain diversity.
+Risk: stale docs cause wrong netuid.
+Mitigation: verify current netuid before registration.
+
+## V3 References To Keep In Mind
+BitMind GAS architecture blog: `https://bitmind.ai/blog/gas-subnet-34-generative-adversarial-engine`.
+BitMind GAS introduction blog: `https://bitmind.ai/blog/introducing-bitmind-gas`.
+GAS-Station Hugging Face org: `https://huggingface.co/gasstation`.
+GASBench Safetensors spec: `gasbench/docs/Safetensors.md`.
+BitMind discriminator guide: `bitmind-subnet/docs/Discriminative-Mining.md`.
+DINOv3 LoRA image forensics paper: arXiv `2604.16083`.
+Cross-generator DINOv3 paper: arXiv `2511.22471`.
+HEDGE paper: arXiv `2604.03555`.
+NTIRE 2026 robust AI-generated image detection report: arXiv `2604.11487`.
+Use these as design input.
+Do not treat non-SN34 challenge scores as guaranteed SN34 scores.
+
 ## 000. Purpose
 This document is the operating plan for building a serious SN34 BitMind/GAS discriminative miner.
 It consolidates local notes, the cloned `bitmind-subnet` repo, the cloned `gasbench` repo, and BitMind GAS architecture material.
@@ -1334,4 +2001,3 @@ It monitors performance.
 It learns from failures.
 It expands from image to video to audio.
 It competes continuously.
-
