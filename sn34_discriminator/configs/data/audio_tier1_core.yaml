@@ -1,0 +1,9 @@
+name: audio_tier1_core
+modality: audio
+tier: 1
+description: Placeholder for audio phase after image and video are stable.
+sources:
+  from_gasbench_configs: true
+output:
+  manifest: artifacts/manifests/audio_tier1_core.parquet
+

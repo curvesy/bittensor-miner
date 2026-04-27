@@ -1,0 +1,15 @@
+GASBench download help could not be captured from this shell.
+
+Attempt 1:
+`gasbench download --help`
+Result:
+`zsh:1: command not found: gasbench`
+
+Attempt 2:
+`env PYTHONPATH=src python3 -m gasbench.cli download --help` from `gasbench/`
+Result:
+`ModuleNotFoundError: No module named 'decord'`
+
+Action required before Step 5 data work:
+Install GASBench dependencies in the active environment or use the intended GASBench virtualenv.
+

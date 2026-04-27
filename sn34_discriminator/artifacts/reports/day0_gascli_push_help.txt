@@ -1,0 +1,20 @@
+Usage: python -m gas.cli discriminator push-discriminator [OPTIONS]
+
+  Push discriminator model(s) and register on blockchain. At least one model
+  zip file (image, video, or audio) must be provided.
+
+Options:
+  --image-model TEXT          Path to image detector zip file
+  --video-model TEXT          Path to video detector zip file
+  --audio-model TEXT          Path to audio detector zip file
+  --wallet-name TEXT          Bittensor wallet name
+  --wallet-hotkey TEXT        Bittensor hotkey name
+  --netuid INTEGER            Subnet UID
+  --chain-endpoint TEXT       Subtensor network endpoint
+  --retry-delay INTEGER       Retry delay in seconds
+  --vertical [general|human]  Competition vertical (default: general)
+  --help                      Show this message and exit.
+
+Note: `gascli` is not installed on PATH in this shell. This help was captured with:
+`python3 -m gas.cli d push --help` from `bitmind-subnet/`.
+

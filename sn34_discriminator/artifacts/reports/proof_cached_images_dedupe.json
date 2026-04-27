@@ -1,0 +1,8 @@
+{
+  "exact_duplicate_rows": 0,
+  "missing_phash": 0,
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/proof_cached_images_manifest_deduped.parquet",
+  "phash_duplicate_rows": 2,
+  "rows": 2057,
+  "status": "pass"
+}

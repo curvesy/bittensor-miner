@@ -1,0 +1,28 @@
+{
+  "bitmind_version": "4.6.1",
+  "checks": {
+    "binary_logits": true,
+    "blocked_imports_documented": true,
+    "gasbench_accepts_image_model_dir": true,
+    "load_model_required": true,
+    "push_uses_zip_flags": true,
+    "push_vertical_flag": true,
+    "safetensors_required": true,
+    "semisynthetic_maps_to_synthetic": true,
+    "uint8_image_input": true
+  },
+  "file_hashes": {
+    "bitmind_cli": "b55b2d90e1038953bfd45a880c95221d240f8a9ea07e49c9266a8a4513dba8cc",
+    "bitmind_config": "b3fc71af8d774c9a42dd09328af4eae15543a6737033df2da9ee71d6acac9947",
+    "bitmind_version": "16550af6f97b1dd87e9eae5809ab0345f4edd82cf28cc8fb08e8091d397455f3",
+    "gasbench_cli": "e3cc7bb4c5a26f9767f5a73695f9e615888d8579f7200083db47512763a93563",
+    "gasbench_constants": "56466d20822b4526ef67a01f1dadb788e911db3c4d210015107e6d90fd502229",
+    "safetensors_doc": "dfa4c1ca0d723d15492dce1d4e0a389104b6596174bed0280ffe6cb05829f179"
+  },
+  "notes": [
+    "This verifies local cloned repo contract only.",
+    "Re-run before serious training, testnet, or mainnet push.",
+    "Live submissions_max still requires upload response verification later."
+  ],
+  "status": "pass"
+}

@@ -1,0 +1,6 @@
+name: gasbench_small
+mode: small
+cache_dir: ${GASBENCH_CACHE}
+results_dir: artifacts/benchmarks/small
+timeout_seconds: 5100
+

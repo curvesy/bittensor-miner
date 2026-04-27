@@ -1,0 +1,20 @@
+{
+  "status": "fail_for_serious_training",
+  "allowed_use": "local_pipeline_proof_only",
+  "real_samples": 1000,
+  "synthetic_samples": 56,
+  "semisynthetic_samples": 944,
+  "min_real_for_serious_training": 5000,
+  "min_synthetic_for_serious_training": 5000,
+  "min_semisynthetic_for_serious_training": 1000,
+  "min_synthetic_generator_families": 5,
+  "reason": "Positive class is mostly face-swap semisynthetic and broad pure-synthetic coverage is too low.",
+  "block_mainnet_push": true,
+  "block_serious_dinov3_l_training": true,
+  "next_data_work": [
+    "Download more GAS-Station image weeks when available.",
+    "Add controlled small pure-synthetic sources.",
+    "Avoid unbounded ideogram-27k full archive download.",
+    "Rebuild train/validation/calibration splits and rerun leakage checks."
+  ]
+}

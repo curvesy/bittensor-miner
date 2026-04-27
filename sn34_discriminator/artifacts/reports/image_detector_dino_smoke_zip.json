@@ -1,0 +1,12 @@
+{
+  "files": [
+    "model.py",
+    "model.safetensors",
+    "model_config.yaml"
+  ],
+  "package_dir": "sn34_discriminator/packages/image_detector_dino_smoke",
+  "status": "pass",
+  "zip_path": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/packages/image_detector_dino_smoke.zip",
+  "zip_sha256": "844bd20770be62e6798995a822fdf75c82f1a6215b78f76f81a5a80af566970a",
+  "zip_size_bytes": 2427
+}

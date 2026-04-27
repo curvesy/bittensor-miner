@@ -1,0 +1,13 @@
+name: image_dino_smoke
+modality: image
+purpose: package_contract_smoke
+model:
+  backbone: none
+  num_classes: 2
+  image_size: 224
+precision:
+  inference: float32
+notes:
+  - Proves Safetensors package mechanics before expensive DINOv3 training.
+  - Does not get pushed to mainnet.
+

@@ -1,0 +1,21 @@
+name: image_tier1_core
+modality: image
+tier: 1
+description: Core broad real, synthetic, and semisynthetic image data.
+sources:
+  real:
+    - nlphuji/flickr30k
+    - drawthingsai/megalith-10m
+  synthetic:
+    - bitmind/JourneyDB
+    - bitmind/Dalle-3-1M
+    - bitmind/GenImage_MidJourney
+  semisynthetic:
+    - bitmind/face-swap
+    - bitmind/FakeClue
+access:
+  inspection_mode: streaming
+  training_mode: snapshot
+output:
+  manifest: artifacts/manifests/image_tier1_core.parquet
+

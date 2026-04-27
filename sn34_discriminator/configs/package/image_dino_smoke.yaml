@@ -1,0 +1,14 @@
+name: image_dino_smoke_package
+modality: image
+required_files:
+  - model_config.yaml
+  - model.py
+  - model.safetensors
+input:
+  dtype: uint8
+  shape: [B, 3, H, W]
+output:
+  type: logits
+  shape: [B, 2]
+push: false
+

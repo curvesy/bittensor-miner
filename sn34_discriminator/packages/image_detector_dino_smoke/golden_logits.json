@@ -1,0 +1,161 @@
+{
+  "results": [
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "logits_signature": [
+        -0.16327775,
+        0.17934448
+      ],
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 2,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "logits_signature": [
+        -0.16327773,
+        0.17934445,
+        -0.16317986,
+        0.1793083
+      ],
+      "shape": [
+        2,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 4,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "logits_signature": [
+        -0.16327776,
+        0.17934445,
+        -0.16317984,
+        0.17930831,
+        -0.16297685,
+        0.17927454,
+        -0.16309516,
+        0.17952776
+      ],
+      "shape": [
+        4,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 8,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "logits_signature": [
+        -0.16327776,
+        0.17934445,
+        -0.16317984,
+        0.17930831,
+        -0.16297685,
+        0.17927454,
+        -0.16309516,
+        0.17952776,
+        -0.16324057,
+        0.17932555,
+        -0.16308865,
+        0.17929062,
+        -0.16285266,
+        0.17927893,
+        -0.16327642,
+        0.1793434
+      ],
+      "shape": [
+        8,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "logits_signature": [
+        -0.16308594,
+        0.1796875
+      ],
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 2,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "logits_signature": [
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875
+      ],
+      "shape": [
+        2,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 4,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "logits_signature": [
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875
+      ],
+      "shape": [
+        4,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 8,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "logits_signature": [
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875,
+        -0.16308594,
+        0.1796875
+      ],
+      "shape": [
+        8,
+        2
+      ],
+      "test_dtype": "bf16"
+    }
+  ],
+  "status": "golden"
+}

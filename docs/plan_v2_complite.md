@@ -667,6 +667,794 @@ NTIRE 2026 robust AI-generated image detection report: arXiv `2604.11487`.
 Use these as design input.
 Do not treat non-SN34 challenge scores as guaranteed SN34 scores.
 
+## V4 Upgrade Note
+This V4 section incorporates the changed files `docs/whatismiss.md`, `docs/whatismissing_1.md`, `docs/whatmiss_2.md`, and `docs/whatmiss_3.md`.
+It also incorporates a fresh 2026 web check for NTIRE 2026, HEDGE, DINOv3+LoRA, DINOv3 Hugging Face model cards, GAS-Station, FakeClue, and BitMind GAS.
+The purpose of V4 is to turn the plan from a strong strategic document into a precise production blueprint.
+The V4 principle is simple: current local BitMind/GASBench code defines what can be submitted; 2026 research defines what should be explored; claims that conflict with local code are documented as legacy or verify-before-use.
+The plan must not blindly import every idea from research.
+The plan must rank ideas by impact, cost, and SN34 compatibility.
+The plan must preserve the image-first execution path.
+The plan must add missing high-severity operational controls before training.
+
+## V4 Confirmed Current Mechanics
+Current local `bitmind-subnet` version is the source for CLI behavior.
+Current local `gasbench` version is the source for benchmark behavior.
+Current discriminator push CLI accepts `--image-model`, `--video-model`, and `--audio-model`.
+Current discriminator push CLI expects ZIP files.
+Current GASBench competition path requires Safetensors model directories.
+Current GASBench CLI rejects `.onnx` inputs for competition.
+Legacy ONNX utilities still exist in the repo.
+Legacy ONNX docs still exist in the repo.
+Legacy ONNX references should not drive the current build.
+The plan must include a Day-0 CLI format verification because upstream can change.
+The plan must run `gascli d push --help` before packaging.
+The plan must run `gasbench run --help` before benchmark automation.
+The plan must record the exact CLI output in an environment report.
+
+## V4 Day-0 Verification Procedure
+Before any model training, run this verification sequence.
+Run `cd /home/sina/projects/BitMind_discriminator/bitmind-subnet`.
+Run `source .venv/bin/activate`.
+Run `gascli d push --help`.
+Run `gascli d benchmark --help`.
+Run `gascli d perf --help`.
+Run `cd /home/sina/projects/BitMind_discriminator/gasbench`.
+Run `gasbench run --help`.
+Run `sed -n '1,140p' gasbench/docs/Safetensors.md`.
+Run `sed -n '568,610p' bitmind-subnet/gas/cli.py`.
+Record whether `--image-model` expects a ZIP or directory.
+Record whether `gasbench run` accepts directories only.
+Record whether `.onnx` is rejected.
+Record allowed imports from `gasbench/docs/Safetensors.md`.
+Record current `bitmind-subnet/VERSION`.
+Record current `gasbench/pyproject.toml` version.
+If CLI output disagrees with this plan, update this plan before training.
+
+## V4 Active Format Decision
+Use Safetensors for all new competition submissions.
+Use a directory for local `gasbench run`.
+Use a ZIP for `gascli d push`.
+The local model directory must contain `model_config.yaml`.
+The local model directory must contain `model.py`.
+The local model directory must contain `*.safetensors`.
+The pushed ZIP must contain these same files.
+Do not use ONNX unless BitMind current CLI explicitly reintroduces it.
+If DeepWiki or old docs mention `--onnx-dir`, mark them legacy.
+If a future CLI adds `--model-zip`, verify exact meaning before changing scripts.
+
+## V4 Confirmed Allowed Imports
+Allowed PyTorch imports include `torch`, `torch.nn`, `torch.nn.functional`, `torch.cuda.amp`, `torchvision`, `torchvision.models`, `torchvision.transforms`, and `torchaudio`.
+Allowed ML framework imports include `transformers`, `timm`, `einops`, `safetensors`, `safetensors.torch`, and `flash_attn`.
+Allowed image/video imports include `PIL`, `PIL.Image`, `cv2`, `skimage`, and `decord`.
+Allowed scientific imports include `numpy`, `scipy`, `scipy.ndimage`, and `scipy.signal`.
+Allowed vision utility imports include `fvcore` and `ultralytics`.
+Allowed standard-library imports include `math`, `functools`, `typing`, `collections`, `dataclasses`, `enum`, `abc`, and `pathlib`.
+Blocked system imports include `os`, `sys`, `subprocess`, and `shutil`.
+Blocked network imports include `socket`, `requests`, `urllib`, `http`, `asyncio`, `aiohttp`, `httpx`, `ftplib`, `smtplib`, and `telnetlib`.
+Blocked serialization imports include `pickle`, `marshal`, `shelve`, `dill`, `cloudpickle`, and `joblib`.
+Blocked code-execution calls include `eval`, `exec`, `compile`, `__import__`, `getattr`, `setattr`, `globals`, and `locals`.
+The production `model.py` must stay inside this allowlist.
+Training code may use broader libraries.
+Packaging code must statically check `model.py` before zipping.
+
+## V4 Sandbox Import Validator
+Create `src/sn34disc/packaging/validate_imports.py`.
+The script must parse `model.py` with Python AST.
+The script must list every `import` and `from ... import ...`.
+The script must compare imports against the confirmed allowed list.
+The script must reject blocked imports.
+The script must scan for blocked function calls.
+The script must reject `eval`.
+The script must reject `exec`.
+The script must reject `compile`.
+The script must reject `__import__`.
+The script must reject `getattr`.
+The script must reject `setattr`.
+The script must reject `globals`.
+The script must reject `locals`.
+The script must run inside `scripts/preflight_image.sh`.
+No package can be zipped if import validation fails.
+
+## V4 Model ID Specification
+Use `facebook/dinov3-vitl16-pretrain-lvd1689m` as the realistic first serious DINOv3 ViT-L model.
+Use `facebook/dinov3-vitb16-pretrain-lvd1689m` as a cheaper baseline if hardware is limited.
+Use `facebook/dinov3-vith16plus-pretrain-lvd1689m` as a later high-end route if hardware allows.
+Use `facebook/dinov3-vit7b16-pretrain-lvd1689m` only as a rented-cluster experiment.
+DINOv3 ViT models use patch size 16.
+Input heights and widths should be multiples of 16.
+The initial practical resolution is 288.
+The high-resolution expert should test 384 first.
+The high-resolution expert should test 448 second.
+The high-resolution expert should only test 512 if runtime permits.
+Do not assume ImageNet normalization without checking the model processor.
+Extract normalization from `AutoImageProcessor.from_pretrained(model_id)` during training setup.
+Copy the resolved normalization constants into `model_config.yaml` and `model.py`.
+Do not let `model.py` download the processor at inference.
+
+## V4 Library Version Requirements
+Training environment should use PyTorch 2.7.1 or newer for DINOv3 compatibility.
+Training environment should use `transformers` 4.56.0 or newer for native DINOv3 support.
+Training environment should use `timm` 1.0.20 or newer if using timm DINOv3 variants.
+Training environment should use `safetensors` 0.4.0 or newer.
+Training environment should use `albumentations` 1.4.0 or newer for CPU augmentation.
+Training environment should use `kornia` for GPU augmentation.
+Training environment should use `imagehash` for pHash/dHash/aHash.
+Training environment may use `mlflow` or W&B, but submitted `model.py` must not import them.
+Training environment may use `peft`, but submitted `model.py` should not depend on unmerged PEFT adapters unless verified by GASBench.
+
+## V4 DINOv3 Normalization Verification
+Create `src/sn34disc/models/inspect_backbone_config.py`.
+The script must load `AutoImageProcessor.from_pretrained(model_id)`.
+The script must print image mean.
+The script must print image std.
+The script must print expected resize and crop settings if available.
+The script must print patch size if available.
+The script must print hidden size.
+The script must print number of register tokens if available.
+The script must write `artifacts/reports/backbone_config_<model>.json`.
+Training and packaging must use the same mean/std.
+If model processor is unavailable in package, hard-code the resolved constants in `model.py`.
+Do not use ImageNet stats blindly.
+
+## V4 Reference Implementation Policy
+Do not blindly clone DINOv3-IML as the base project.
+DINOv3-IML is useful for LoRA image-forensics ideas.
+DINOv3-IML is localization-oriented, not directly SN34 binary classification.
+Use Hugging Face `transformers` as the primary DINOv3 implementation path.
+Study DINOv3-IML for LoRA configuration and forensic training patterns.
+Study `ceofast/dinov3-quantized-finetuning` for Hugging Face DINOv3 classification patterns if available.
+Study `RobvanGastel/dinov3-finetune` for clean LoRA adaptation patterns if available.
+Study `rustyneuron01/AI-Generated-Content-Detection` as a reference for SN34-like packaging and calibration if available.
+Do not import third-party repo code into submitted `model.py` without checking licenses and sandbox compatibility.
+Record every reference repo commit hash if cloned.
+
+## V4 Model Roadmap
+V0 is a tiny CNN package validation model.
+V1 is a frozen DINOv3 linear or MLP probe.
+V1.5 is DINOv3 ViT-L LoRA plus Brier-aware loss and temperature/bias calibration.
+V1.6 is V1.5 with token-ranked patch pooling.
+V1.7 is V1.6 with 36-family distortion robustness.
+V2 is two DINOv3 experts with logit fusion.
+V2.5 is V2 with GLASS-style global-local crop route.
+V3 is HEDGE-style: staged DINOv3 route, high-resolution route, and MetaCLIP2 route.
+V3.5 is V3 with dual-gating fusion.
+V4 research track explores Effort-style orthogonal features and knowledge retention.
+V5 research track distills the ensemble into a smaller runtime-efficient student.
+
+## V4 Frozen Probe Is Not Just A Toy
+Frozen DINOv3 features can be competitive for cross-generator generalization.
+The frozen probe should be treated as a real baseline.
+The frozen probe should use CLS token, register tokens, patch-average token, and token-ranked patch pooling variants.
+The frozen probe should be benchmarked with the same validation splits as LoRA.
+If frozen probe is strong and LoRA overfits, use frozen probe as the deployed V1.
+Do not assume LoRA always wins SN34.
+Use same data, same validation, and same calibration when comparing frozen probe vs LoRA.
+
+## V4 Token-Ranking Module
+Create `src/sn34disc/models/token_ranker.py`.
+The module should accept DINOv3 hidden states.
+The module should separate CLS token.
+The module should separate register tokens if present.
+The module should separate patch tokens.
+The module should compute a token score.
+First token score option is patch-token L2 norm.
+Second token score option is cosine distance from mean patch token.
+Third token score option is learned attention score.
+Keep top-K percent patch tokens.
+Start with top 50 percent.
+Average the selected patch tokens.
+Concatenate selected-patch average with CLS and register summary.
+Feed concatenated representation into binary head.
+Compare token-ranked pooling against CLS-only.
+Compare token-ranked pooling against CLS plus mean patch pooling.
+Add acceptance gate: token-ranking must improve validation SN34 or be disabled.
+
+## V4 Multi-Aspect Classification Head
+Implement a MAC-style classification head for DINOv3 ViT.
+Use CLS token.
+Use register token summary.
+Use average patch token.
+Use token-ranked patch summary.
+Concatenate these vectors.
+Pass through MLP head.
+Use dropout only during training.
+Output `[B, 2]` logits.
+This head is a low-cost way to exploit DINOv3 patch structure.
+This should be tested before more expensive V3 architecture work.
+
+## V4 Brier-Aware Loss Implementation
+Create `src/sn34disc/training/losses.py`.
+Implement `brier_aware_loss(logits, targets, lambda_brier=0.5)`.
+Compute cross entropy.
+Compute softmax probability for class 1.
+Compute Brier as mean squared error against binary targets.
+Return `ce + lambda_brier * brier`.
+Implement optional focal cross entropy.
+Implement `focal_brier_loss`.
+Start with `lambda_brier=0.25`.
+Test `lambda_brier=0.5`.
+Do not exceed `lambda_brier=1.0` until validated.
+Checkpoint by validation SN34.
+Log CE, Brier loss, MCC, Brier metric, and SN34 separately.
+
+## V4 LogitCalibrator
+Create `src/sn34disc/models/calibrator.py`.
+Implement a post-hoc calibrator with trainable temperature.
+Implement optional trainable 2-class bias.
+Use `calibrated_logits = logits / temperature + bias`.
+Constrain temperature positive with softplus or clamp.
+Fit calibrator on held-out calibration split.
+Use NLL as primary calibration objective.
+Report Brier before calibration.
+Report Brier after calibration.
+Report SN34 before calibration.
+Report SN34 after calibration.
+Freeze backbone and classifier during calibration.
+Save calibrator parameters into final safetensors.
+Include calibrator inside `model.py`.
+
+## V4 LoRA Export Verification
+The training code may use PEFT or custom LoRA.
+The submitted package should prefer merged weights.
+Create `scripts/verify_lora_merge.sh`.
+The script must load base model plus LoRA adapter in training environment.
+The script must merge adapter into model weights if supported.
+The script must export merged state dict to safetensors.
+The script must render package `model.py` without importing `peft`.
+The script must run `validate_imports.py`.
+The script must run `gasbench --debug`.
+The script must compare logits from unmerged training model and merged package on 32 fixed samples.
+The max absolute logit difference should be below a defined tolerance.
+If merge verification fails, do not continue training that branch.
+
+## V4 Distortion Curriculum V2
+Use four distortion levels.
+Use five degradation families.
+Family 1 is JPEG and recompression.
+Family 2 is blur.
+Family 3 is resize and crop.
+Family 4 is noise.
+Family 5 is recapture and display artifacts.
+Level 0 is clean.
+Level 1 uses one mild transformation.
+Level 2 uses one to three mild or moderate transformations.
+Level 3 uses three to six moderate transformations.
+Level 4 uses fixed heavy transformations.
+Maintain clean validation.
+Maintain distorted validation.
+Compute transformation robustness gap.
+Transformation robustness gap is clean accuracy minus worst-distortion accuracy.
+Do not push if transformation robustness gap is large.
+Use Kornia for GPU-friendly Levels 0 to 2.
+Use Albumentations for complex CPU Levels 3 to 4.
+
+## V4 Distortion Parameter Defaults
+JPEG mild quality range is 75 to 95.
+JPEG moderate quality range is 45 to 85.
+JPEG heavy quality range is 25 to 60.
+Gaussian blur mild sigma range is 0.2 to 0.8.
+Gaussian blur moderate sigma range is 0.8 to 1.8.
+Gaussian blur heavy sigma range is 1.8 to 3.0.
+Gaussian noise mild sigma range is 2 to 8.
+Gaussian noise moderate sigma range is 8 to 20.
+Gaussian noise heavy sigma range is 20 to 35.
+Downscale mild scale range is 0.75 to 1.0.
+Downscale moderate scale range is 0.45 to 0.85.
+Downscale heavy scale range is 0.25 to 0.60.
+Crop mild area range is 0.85 to 1.0.
+Crop moderate area range is 0.60 to 0.95.
+Crop heavy area range is 0.35 to 0.80.
+Always validate that distortions remain realistic.
+
+## V4 GLASS Global-Local Expert
+Create `src/sn34disc/models/glass_attention.py`.
+GLASS route should process one global resized image.
+GLASS route should process multiple local crops.
+Local crops should use spatially stratified sampling.
+Start with a 3 by 3 grid.
+Sample one crop per grid cell during training.
+Use deterministic crop selection during inference if needed.
+Use 4 local crops at first for runtime.
+Use 9 local crops only if runtime allows.
+Encode global view with DINOv3 or ConvNeXt DINOv3.
+Encode local crops with a faster expert if possible.
+Aggregate local logits with attention weights.
+Fuse global and local logits in logit space.
+Use this as Expert B upgrade, not V1.
+
+## V4 Locate-Then-Examine Route
+Create `src/sn34disc/models/locate_then_examine.py`.
+Stage 1 processes global 288 image.
+Stage 1 outputs logits and patch suspiciousness scores.
+Patch suspiciousness can come from token ranker or attention.
+Select top suspicious regions.
+Crop original image around selected regions.
+Stage 2 processes selected crops at higher resolution.
+Stage 2 outputs local logits.
+Fuse global logits and local logits.
+Use this in V3 after V2 is stable.
+Do not block first submission on this module.
+Benchmark runtime carefully.
+
+## V4 Dual-Gating Fusion
+Create `src/sn34disc/models/dual_gating.py`.
+Input is logits from N experts.
+First compute mean logits.
+Compute each branch deviation from mean.
+Outlier gate downweights branches with large deviation.
+Second gate detects majority-dominated low-margin cases.
+Second gate can use validation-trained correction weights.
+Keep gates lightweight.
+No network calls.
+No dynamic imports.
+No expensive control flow.
+Gating must improve validation SN34.
+If gating hurts calibration, disable it.
+
+## V4 MetaCLIP2 Branch
+Use MetaCLIP2, not generic CLIP, for the heterogeneity route where available.
+Research notes identify `facebook/metaclip2-vitl14` as the target.
+Verify exact Hugging Face model ID before implementation.
+If MetaCLIP2 is unavailable or gated, use CLIP ViT-L/14 as fallback.
+The MetaCLIP2 branch should be Route C in V3.
+Route C should train as frozen features plus linear probe first.
+Route C should not block V1 or V2.
+Route C is useful because its errors should decorrelate from DINOv3.
+
+## V4 ConvNeXt DINOv3 Expert
+Add ConvNeXt DINOv3 as an efficiency route.
+DINOv3 model cards list ConvNeXt T/S/B/L variants distilled from ViT-7B.
+ConvNeXt route is useful for local crops and video frames.
+ConvNeXt route should be benchmarked against ViT-L for runtime and SN34.
+ConvNeXt route may be used as Expert B local-crop encoder.
+ConvNeXt route may be used as distilled student baseline.
+Do not assume 30x speedup on your hardware without measuring.
+
+## V4 Knowledge Retention
+Create `src/sn34disc/training/knowledge_retention.py`.
+Track a small upstream image classification probe if feasible.
+Use a frozen DINOv3 teacher for feature retention.
+Add feature MSE or cosine retention loss between frozen teacher features and adapted model features.
+Use retention loss only on real broad-domain images at first.
+Start with small coefficient.
+Report whether retention improves holdout generalization.
+If retention hurts SN34, disable it.
+The goal is preventing catastrophic forgetting during weekly adaptation.
+
+## V4 Orthogonal Feature Track
+Create `src/sn34disc/models/effort_orthogonal.py` as research track.
+Use SVD or PCA on frozen DINOv3 features.
+Separate principal semantic subspace from residual subspace.
+Freeze semantic subspace.
+Train classifier on residual forgery-sensitive features.
+Compare against LoRA on leave-one-generator-out validation.
+Do not put this in first submission.
+Use it as an alternative if LoRA overfits.
+
+## V4 Continual Learning Weekly Refresh
+Create `src/sn34disc/training/continual_learner.py`.
+Maintain replay buffer from previous weeks.
+Replay buffer should be 5 to 10 percent of weekly training data.
+Replay buffer must include old GAS-Station generator families.
+Replay buffer must include real data.
+Replay buffer must include semisynthetic hard cases.
+Use EWC or feature-retention loss if weekly fine-tune forgets old data.
+Track old-week validation and new-week validation separately.
+Do not push a model that improves new-week data but regresses old-week data badly.
+
+## V4 GAS-Station Freshness Delta Procedure
+Use `week_partition` from `gasstation/gs-images-v3` when available.
+Use `timestamp` and `upload_timestamp` when available.
+Store latest ingested `week_partition` in data registry.
+Weekly refresh should query new rows only.
+Weekly refresh should not redownload all historical data.
+Weekly refresh should produce `manifest_gasstation_delta_<week>.parquet`.
+Weekly refresh should compute per-generator counts.
+Weekly refresh should compute per-validator counts.
+Weekly refresh should compute model-name counts.
+Weekly refresh should add delta samples to training candidate pool.
+Weekly refresh should preserve previous weeks in replay buffer.
+
+## V4 Drift Monitor
+Create `src/sn34disc/monitoring/drift_monitor.py`.
+Track validation score by GAS-Station week.
+Track validation score by generator hotkey.
+Track validation score by generator model.
+Track false-negative rate by generator model.
+Flag a generator family if accuracy drops more than 5 percentage points.
+Flag GAS-Station week if SN34 drops more than 0.03 versus previous week.
+Trigger targeted retraining when drift threshold is exceeded.
+Write drift report to `artifacts/reports/drift_<date>.md`.
+
+## V4 Semisynthetic Gates
+Semisynthetic examples are labeled synthetic for binary scoring.
+Semisynthetic must still have separate recall gates.
+Create `val_semisynthetic_faceswap`.
+Create `val_semisynthetic_inpainting`.
+Create `val_semisynthetic_document`.
+Create `val_semisynthetic_video_later`.
+Do not push if semisynthetic recall drops below the selected threshold.
+Initial semisynthetic recall threshold should be set after baseline.
+Target semisynthetic recall should improve every week until stable.
+Oversample semisynthetic hard negatives if recall lags.
+Track semisynthetic Brier separately.
+
+## V4 Human Vertical Strategy
+Human vertical is a separate image/video opportunity.
+Do not ignore it after first general image success.
+Week 1 stays general image.
+Week 2 may start human-image data manifest if general image pipeline is stable.
+Human image model should emphasize faces, people, body, and manipulated human content.
+Use `image_human_datasets.yaml`.
+Human video model should use `video_human_datasets.yaml`.
+Do not push audio with human vertical.
+Track human vertical separately in model registry.
+Do not let human vertical distract from general image until first general model is working.
+
+## V4 Competitor Monitoring
+Create `src/sn34disc/monitoring/competitor_monitor.py`.
+Use public leaderboard if available.
+Use `gascli d perf` for own scores.
+Use Bittensor metagraph for UID registration and emissions context.
+Record top visible scores if API allows.
+Record your rank if available.
+Record score gap to top model if available.
+Record modality and vertical.
+Record timestamp.
+Use competitor data to decide whether a small improvement is worth pushing.
+Do not scrape aggressively.
+Respect API terms.
+
+## V4 WTA Timing Strategy
+Create `src/sn34disc/monitoring/threshold_tracker.py`.
+Winner-take-all behavior means submission timing can matter.
+If a decaying threshold is visible, estimate current threshold.
+If threshold is not visible, use leaderboard score history as proxy.
+Avoid pushing marginal improvements immediately after a new leader spike.
+Prefer pushing when improvement is substantial or threshold appears decayed.
+Never delay a clearly superior model too long.
+Document every push timing decision.
+
+## V4 Rollback Procedure
+A bad push must have a recovery path.
+Always keep the previous deployed ZIP.
+Always keep the previous package hash.
+Always keep the previous model registry row.
+If new push performs worse, re-push the previous ZIP if the server allows replacement.
+If server supports multiple submissions per modality, identify active/confirmed submission behavior before relying on rollback.
+Record whether `submissions_max` from upload API is greater than one.
+Record `submissions_used` after every push.
+If rollback is impossible, stop pushing until the next candidate is clearly better.
+Add rollback command to runbook but require manual confirmation.
+
+## V4 Submission Slots
+README says one model per modality per hotkey.
+Discriminative mining docs mention up to three models per modality per hotkey.
+Upload API returns `submissions_used` and `submissions_max`.
+This is a current ambiguity.
+Resolve it empirically via push response or official Discord before designing strategy around multiple slots.
+Default safe assumption: one active production model per modality/vertical.
+If multiple slots are confirmed, use slots for candidate, champion, and rollback.
+Do not assume multiple slots until confirmed.
+
+## V4 Hardware And Rental Strategy
+Local training target depends on available GPU memory.
+If GPU has less than 24 GB, start with frozen DINOv3-B or ConvNeXt route.
+If GPU has 24 GB, train ViT-L LoRA at 224 or 288 with gradient accumulation.
+If GPU has 48 GB, train ViT-L LoRA at 288 and test 384.
+If GPU has 80 GB, train high-resolution expert and larger batches.
+Use rented A100 80GB for high-resolution Expert B.
+Use rented H100 only if cost is justified by model improvement.
+Use spot rental only for restartable training.
+Use on-demand rental for long non-restartable runs.
+Record GPU hours per experiment.
+Record cost per experiment.
+Stop experiments that do not beat baseline after early validation.
+
+## V4 GPU Health Monitoring
+Create `src/sn34disc/monitoring/gpu_health.py`.
+Poll `nvidia-smi` every 60 seconds during training.
+Log GPU memory used.
+Log GPU utilization.
+Log GPU temperature.
+Log power draw.
+Log training step.
+Log examples per second.
+Abort or alert on overheating.
+Write GPU logs to `artifacts/reports/gpu_<run_id>.csv`.
+This prevents silent failed long runs.
+
+## V4 Experiment Tracking
+Use local JSONL registry by default.
+Optionally use MLflow in training environment.
+Do not import MLflow in submitted model.
+Use three experiment phases.
+Screening phase uses cheap small runs.
+Candidate phase uses larger validation and calibration.
+Submission phase uses GASBench debug, small, full, and package hash.
+Only submission phase models can be pushed.
+Every experiment must have a run ID.
+Every experiment must link to data manifest.
+Every experiment must link to code commit if available.
+
+## V4 Generator Leave-One-Out Validation
+Create `src/sn34disc/benchmark/leave_one_generator_out.py`.
+Group synthetic samples by generator family or model name.
+Train or validate with one generator family held out.
+Report score on held-out generator.
+Repeat for major generator families.
+Use this as a private-holdout proxy.
+Do not trust random split alone.
+Add no-push warning if leave-one-generator-out fails badly.
+
+## V4 Transformation Robustness Metric
+Create `src/sn34disc/benchmark/transformation_gap.py`.
+Evaluate clean validation set.
+Evaluate Level 1 transformed validation set.
+Evaluate Level 2 transformed validation set.
+Evaluate Level 3 transformed validation set.
+Evaluate Level 4 transformed validation set.
+Compute accuracy gap.
+Compute MCC gap.
+Compute Brier gap.
+Compute SN34 gap.
+Report worst-case gap.
+Use this to tune distortions.
+
+## V4 QuAD-Style Near-Duplicate Stability
+Near-duplicate images can produce inconsistent predictions.
+Use perceptual hashes to identify near-duplicate groups.
+Evaluate prediction variance within near-duplicate groups.
+Flag groups where predictions flip.
+Use quality-weighted calibration as research track.
+Add unstable near-duplicates to hard-negative mining.
+Do not let near-duplicate leakage inflate validation.
+
+## V4 TADA-Style Targeted Data Selection
+Do not add synthetic data blindly forever.
+Use failure analysis to identify missing generator types.
+Use failure analysis to identify missing domains.
+Use failure analysis to identify missing distortions.
+Select new synthetic datasets or GAS slices that match failures.
+Prioritize targeted data over random bulk after V1.5.
+Create `src/sn34disc/data/targeted_augmentation.py`.
+Self-generation remains optional and low priority because GAS-Station provides fresh adversarial data.
+
+## V4 Self-Generated Data Policy
+Do not build self-generation pipeline in month 1.
+GAS-Station and Hugging Face datasets are enough for first serious submissions.
+Self-generation may be useful later for targeted failure modes.
+If used, self-generation must be logged with prompts and generator versions.
+If used, self-generation must not contaminate validation.
+If used, self-generation should focus on failure modes, not random volume.
+Do not spend API budget before public data pipeline is strong.
+
+## V4 FakeClue And Bananamark Additions
+Add `bitmind/FakeClue` to Tier 1 synthetic and real-source analysis.
+FakeClue contains over 100k images and artifact explanation annotations.
+Use FakeClue categories: chameleon, doc, ff++, genimage, satellite.
+Use FakeClue for document, satellite, and face-manipulation robustness.
+Add `Rapidata/bananamark-dataset` to semisynthetic or synthetic hard-case tier.
+Use FakeClue annotation text only in training analysis, not submitted `model.py`.
+Track FakeClue category in manifest.
+
+## V4 NTIRE Dataset Addition
+Add `deepfakesMSU/NTIRE-RobustAIGenDetection-val` as optional evaluation data.
+Search for public train split availability before training with it.
+Treat NTIRE validation as external benchmark when possible.
+NTIRE 2026 data has 108,750 real and 185,750 AI-generated images from 42 generators in the challenge report.
+NTIRE 2026 includes 36 transformations.
+Use NTIRE to stress robust detection.
+Do not overfit NTIRE if using it for external validation.
+
+## V4 C2PA Provenance Policy
+Create `src/sn34disc/data/provenance_extractor.py`.
+Extract C2PA metadata when available in training data.
+Store provenance fields in manifest.
+Use provenance only for data analysis and weak labels.
+Do not rely on provenance metadata being available at inference.
+Do not design a detector that fails when metadata is stripped.
+Use visual model as primary signal.
+Use provenance to stratify validation and understand generator source.
+
+## V4 Adversarial Evasion Testing
+Create `src/sn34disc/benchmark/anti_forensic_tests.py`.
+Test JPEG recompression.
+Test blur.
+Test resize.
+Test crop.
+Test noise.
+Test screenshot/recapture simulation if possible.
+Test small adversarial perturbation only in offline research.
+Do not train unsafe evasion code into production without need.
+Use evasion tests to measure robustness, not to exploit validators.
+
+## V4 Video V2 And V3 Expansion
+Video V1 is frame encoder plus mean or attention pooling.
+Video V2 adds temporal transformer over frame features.
+Video V3 adds motion consistency features.
+Video V3 should consider optical flow or frame-difference features.
+Video V3 should track temporal flicker artifacts.
+Video V3 should track identity consistency for face video.
+Video semisynthetic data needs separate recall gates.
+Use ConvNeXt DINOv3 or smaller ViT for runtime.
+Do not use Molmo or Qwen as submitted video detector first.
+Use VLMs only for offline analysis or data mining.
+
+## V4 Knowledge Distillation Path
+Create `src/sn34disc/training/knowledge_distillation.py`.
+Teacher is V2 or V3 ensemble.
+Student is efficient ConvNeXt, MobileNet, ShuffleNet, or small ViT.
+Distill logits with temperature.
+Distill intermediate features if architecture allows.
+Train student on hard examples and broad data.
+Benchmark student runtime.
+If multiple submission slots are confirmed, student may be candidate slot.
+If only one slot is active, student must beat ensemble on SN34/runtime tradeoff to deploy.
+
+## V4 Evolutionary Fusion
+Create `src/sn34disc/training/evolutionary_fusion.py`.
+Use simple grid search first.
+Use Bayesian or NSGA-II optimization later.
+Optimize validation SN34.
+Include inference time penalty.
+Include Brier penalty.
+Include semisynthetic recall constraint.
+Do not overfit fusion weights to one validation split.
+Use cross-validation across generator groups.
+
+## V4 Progressive Resizing
+Add progressive resizing option to training configs.
+Start at 224 for early epochs.
+Move to 288 for main training.
+Move to 384 for high-resolution fine-tune.
+Use 448 only for Expert B or V3.
+Do not change resolution without recalibrating.
+Do not compare checkpoints at different resolutions without noting it.
+
+## V4 Packed Ensemble Research Track
+Create `src/sn34disc/models/packed_ensemble.py` as optional research.
+Use subnetworks or stochastic heads for calibration.
+Compare against temperature scaling.
+Compare against two-expert ensemble.
+Disable if runtime increases too much.
+Use only after V2 is stable.
+
+## V4 RL Metric Optimizer
+Create `src/sn34disc/training/rl_metric_optimizer.py` as advanced research.
+Use only after supervised pipeline is strong.
+The SN34 metric is not directly differentiable through MCC.
+Policy-gradient or black-box optimization may be unstable.
+Start with threshold/fusion-weight optimization, not full model RL.
+Use it for calibrator/fusion tuning first.
+Do not let RL replace robust supervised training.
+
+## V4 Human-Readable Runbooks
+Create `docs/runbooks/day0_verification.md`.
+Create `docs/runbooks/package_preflight.md`.
+Create `docs/runbooks/push_mainnet.md`.
+Create `docs/runbooks/rollback.md`.
+Create `docs/runbooks/weekly_refresh.md`.
+Create `docs/runbooks/gpu_rental.md`.
+Create `docs/runbooks/error_analysis.md`.
+Runbooks should contain commands, expected outputs, and failure handling.
+
+## V4 Updated File Additions
+Add `src/sn34disc/models/token_ranker.py`.
+Add `src/sn34disc/models/calibrator.py`.
+Add `src/sn34disc/models/glass_attention.py`.
+Add `src/sn34disc/models/locate_then_examine.py`.
+Add `src/sn34disc/models/dual_gating.py`.
+Add `src/sn34disc/models/packed_ensemble.py`.
+Add `src/sn34disc/models/effort_orthogonal.py`.
+Add `src/sn34disc/models/inspect_backbone_config.py`.
+Add `src/sn34disc/training/losses.py`.
+Add `src/sn34disc/training/continual_learner.py`.
+Add `src/sn34disc/training/knowledge_retention.py`.
+Add `src/sn34disc/training/knowledge_distillation.py`.
+Add `src/sn34disc/training/evolutionary_fusion.py`.
+Add `src/sn34disc/training/rl_metric_optimizer.py`.
+Add `src/sn34disc/data/provenance_extractor.py`.
+Add `src/sn34disc/data/targeted_augmentation.py`.
+Add `src/sn34disc/data/evoaug_pipeline.py`.
+Add `src/sn34disc/benchmark/leave_one_generator_out.py`.
+Add `src/sn34disc/benchmark/transformation_gap.py`.
+Add `src/sn34disc/benchmark/anti_forensic_tests.py`.
+Add `src/sn34disc/packaging/validate_imports.py`.
+Add `src/sn34disc/monitoring/drift_monitor.py`.
+Add `src/sn34disc/monitoring/threshold_tracker.py`.
+Add `src/sn34disc/monitoring/competitor_monitor.py`.
+Add `src/sn34disc/monitoring/gpu_health.py`.
+
+## V4 Updated Priority Stack
+Critical before serious training: Day-0 CLI verification.
+Critical before serious training: V0 package and debug run.
+Critical before serious training: import validator.
+Critical before serious training: DINOv3 processor normalization extraction.
+Critical before serious training: local SN34 metric implementation.
+Critical before serious training: Brier-aware loss and calibrator.
+High priority week 1: frozen DINOv3 probe.
+High priority week 1: LoRA export verification.
+High priority week 1: 4-level/5-family distortion curriculum.
+High priority week 1: FakeClue and Bananamark in manifest.
+High priority week 2: token-ranking.
+High priority week 2: semisynthetic recall gates.
+High priority week 2: drift monitor.
+High priority week 2: leave-one-generator-out validation.
+High priority week 3: two-expert fusion.
+High priority week 3: GLASS route.
+High priority week 4: human vertical evaluation.
+Advanced month 2: HEDGE MetaCLIP2 route.
+Advanced month 2: dual-gating fusion.
+Advanced month 2: continual learning EWC.
+Advanced month 2: distillation.
+Research only: RL metric optimizer.
+Research only: Effort orthogonal decomposition.
+Research only: EvoAug.
+
+## V4 Updated Week 1 Plan
+Day 0: verify current CLI, Safetensors path, allowed imports, versions, and netuid.
+Day 1: build V0 package and run GASBench debug.
+Day 2: build manifests with GAS-Station, core real, core synthetic, FakeClue, face-swap, and Bananamark.
+Day 3: implement metrics, Brier-aware loss, and calibrator.
+Day 4: train frozen DINOv3 probe using Hugging Face DINOv3.
+Day 5: implement LoRA training and LoRA merge verification.
+Day 6: implement 4-level distortion curriculum and train V1.5.
+Day 7: run GASBench debug and small, parse failures, decide whether to continue or package.
+
+## V4 Updated Week 2 Plan
+Day 8: add token-ranking and MAC head.
+Day 9: add semisynthetic gates and leave-one-generator-out validation.
+Day 10: add drift monitor using GAS-Station week partitions.
+Day 11: retrain V1.6 with hard negatives.
+Day 12: calibrate and run GASBench small.
+Day 13: run GASBench full or targeted full.
+Day 14: package, preflight, and push only if gates pass.
+
+## V4 Updated Week 3 Plan
+Day 15: train Expert B high-resolution or ConvNeXt local expert.
+Day 16: implement GLASS-style local crop route.
+Day 17: compare Expert B with Expert A.
+Day 18: implement logit fusion.
+Day 19: tune fusion weights with validation.
+Day 20: calibrate fused model.
+Day 21: run full benchmark and decide push.
+
+## V4 Updated Week 4 Plan
+Day 22: monitor network score and competitor context.
+Day 23: perform delta-only GAS-Station refresh.
+Day 24: run drift analysis and targeted data selection.
+Day 25: retrain with replay buffer.
+Day 26: benchmark new candidate.
+Day 27: push only if candidate beats deployed model.
+Day 28: start human vertical model if general image is stable.
+Day 29: start video baseline if image operations are stable.
+Day 30: review cost, ranking, score gap, and next month research track.
+
+## V4 Final Corrected Strategy
+Do not clone a localization repo as the project base.
+Use Hugging Face DINOv3 for classification.
+Do not build self-generation in month 1.
+Use GAS-Station and GASBench public data first.
+Use Safetensors.
+Use binary logits.
+Train semisynthetic as synthetic.
+Track semisynthetic separately.
+Run frozen probe first.
+Run LoRA second.
+Verify LoRA merge before packaging.
+Use Brier-aware loss.
+Use post-hoc calibration.
+Use token-ranking before expensive architectures.
+Use distortion robustness before bigger models.
+Use two-expert ensemble after V1.5 is stable.
+Use GLASS/Locate-Then-Examine after V2 is stable.
+Use HEDGE/MetaCLIP2 after V2.5 is stable.
+Use continual learning and drift monitoring for weekly refresh.
+Use import validation and preflight scripts before every ZIP.
+Use rollback and model registry before mainnet push.
+
 ## 000. Purpose
 This document is the operating plan for building a serious SN34 BitMind/GAS discriminative miner.
 It consolidates local notes, the cloned `bitmind-subnet` repo, the cloned `gasbench` repo, and BitMind GAS architecture material.
@@ -2001,3 +2789,500 @@ It monitors performance.
 It learns from failures.
 It expands from image to video to audio.
 It competes continuously.
+
+## 100. V5 Operational Closure
+This section closes the remaining practical gaps.
+The earlier plan is the strategy.
+This V5 section is the execution contract.
+Do not treat the plan as complete until every item in this section has an owner, a script, or a recorded verification result.
+The highest-risk failures are not research failures.
+The highest-risk failures are package failure, sandbox failure, offline-loading failure, runtime failure, stale data, and wrong submission assumptions.
+
+## 101. V5 Exact Network Evaluation Gates
+The entrance exam is server-side `gasbench run --small`.
+The entrance exam evaluates a reduced sample of benchmark datasets.
+The local approximation is `gasbench run --image-model ./candidate_model --small`.
+The local approximation for video is `gasbench run --video-model ./candidate_model --small`.
+The local approximation for audio is `gasbench run --audio-model ./candidate_model --small`.
+The server entrance exam requires at least `80%` average accuracy across submitted modalities.
+The entrance exam wall-clock timeout is `5100` seconds.
+The full benchmark wall-clock timeout is `18000` seconds per modality.
+The full benchmark includes public datasets.
+The full benchmark includes private holdout datasets.
+The full benchmark includes refreshed weekly GAS-Station data.
+Local full runs do not include private holdouts.
+Local full runs are necessary but not sufficient.
+No model should be pushed if it cannot complete local `--small` comfortably below `5100` seconds.
+No model should be pushed if it cannot complete local `--full` comfortably below `18000` seconds for the target modality.
+Use local runtime margin because cloud hardware and queue conditions may differ.
+Target at least `25%` runtime margin for the entrance exam.
+Target at least `25%` runtime margin for full benchmark.
+If a model needs more than `3800` seconds on local small image evaluation, reduce model size or resolution.
+If a model needs more than `13500` seconds on local full image evaluation, reduce model size or resolution.
+If video runtime is close to the limit, reduce frame count before changing architecture.
+If audio runtime is close to the limit, reduce spectrogram resolution or encoder size.
+
+## 102. V5 Exact Entrance Gate Checklist
+Before push, record local `--debug` status.
+Before push, record local `--small` status.
+Before push, record local `--small` runtime.
+Before push, record local `--small` accuracy.
+Before push, record local `--small` MCC.
+Before push, record local `--small` Brier.
+Before push, record local `--small` SN34 score.
+Before push, record local `--small` per-dataset failures.
+Before push, record local `--small` semisynthetic false-negative rate.
+Before push, record local `--small` real false-positive rate.
+Before push, record local `--small` synthetic false-negative rate.
+Do not push if local small accuracy is below `85%`.
+The server minimum is `80%`, but the local minimum should be higher.
+Do not push if local small Brier is near random.
+Do not push if local small score is dominated by one dataset.
+Do not push if package load time is unstable.
+Do not push if two consecutive local runs differ materially without a known reason.
+Do not push if `records.parquet` cannot be parsed.
+Do not push if the package hash is missing.
+
+## 103. V5 Exact Full Benchmark Gate Checklist
+Run full benchmark after small passes.
+Run full benchmark with fixed random seed when possible.
+Run full benchmark with cached data.
+Run full benchmark with fresh GAS-Station data at least once before final push.
+Record full runtime.
+Record full MCC.
+Record full Brier.
+Record full SN34 score.
+Record full per-dataset metrics.
+Record GAS-Station-only metrics.
+Record non-GAS-Station metrics.
+Record semisynthetic metrics.
+Record distorted validation metrics.
+Record high-resolution validation metrics.
+Record human/faces validation metrics if targeting human vertical.
+Do not push if full score regresses versus current best package.
+Do not push if full MCC improves but Brier collapses.
+Do not push if full Brier improves but semisynthetic false negatives explode.
+Do not push if GAS-Station-only score is poor relative to static-public score.
+Do not push if a single large public dataset explains most of the gain.
+Do not push if private-holdout risk is obviously high from leave-one-generator-out validation.
+
+## 104. V5 Submission Slot Verification
+Current local `bitmind-subnet/docs/Discriminative-Mining.md` says up to three models per modality per hotkey.
+Current local push code reads `submissions_used`.
+Current local push code reads `submissions_max`.
+Treat three submissions per modality as the documented target.
+Still verify actual server behavior from the first upload response.
+After first successful image upload, record `submissions_used`.
+After first successful image upload, record `submissions_max`.
+After first successful video upload, record `submissions_used`.
+After first successful video upload, record `submissions_max`.
+After first successful audio upload, record `submissions_used`.
+After first successful audio upload, record `submissions_max`.
+Do not rely on rollback-by-extra-slot until `submissions_max > 1` is observed.
+If `submissions_max == 1`, every push is effectively a replacement-risk operation.
+If `submissions_max == 3`, reserve one slot for stable production.
+If `submissions_max == 3`, reserve one slot for candidate.
+If `submissions_max == 3`, reserve one slot for emergency rollback or high-risk experiment.
+Do not burn all slots with weak variants.
+Record server upload response JSON in the artifact registry.
+Record model R2 key if returned.
+Record file hash if returned.
+Record blockchain model metadata ID.
+
+## 105. V5 Offline DINOv3 Packaging Rule
+The submitted package must be fully offline.
+The submitted package must not download model config.
+The submitted package must not download image processor config.
+The submitted package must not download weights.
+The submitted package must not call a remote Hugging Face model ID from `model.py`.
+The submitted package must not depend on local training cache paths.
+The submitted package must not depend on environment variables.
+The submitted package must not import `huggingface_hub`.
+The submitted package may use `transformers` only if construction and loading are offline.
+The submitted package may include `config.json` if needed.
+The submitted package may include local architecture constants if needed.
+The submitted package should hard-code normalization constants after verification.
+The submitted package should load all weights from bundled `.safetensors`.
+The submitted package should use `safetensors.torch.load_file`.
+The submitted package should call `model.load_state_dict(state_dict, strict=True)` unless a documented exception exists.
+The submitted package should set eval mode in `load_model`.
+The submitted package should not instantiate training-only modules.
+The submitted package should not include optimizer state.
+The submitted package should not include LoRA adapter files unless the submitted `model.py` explicitly and legally loads them inside the sandbox.
+Preferred path is to merge LoRA into base weights before export.
+If LoRA is not merged, prove the sandbox can load the adapter with allowed imports.
+
+## 106. V5 Offline Package Test Script
+Create `sn34_discriminator/src/sn34disc/packaging/test_offline_package.py`.
+The script should take `--model-dir`.
+The script should unset `HF_HOME` for the child process or point it to an empty temporary directory.
+The script should block network if possible.
+The script should import package `model.py`.
+The script should call `load_model(weights_path, num_classes=2)`.
+The script should create a deterministic uint8 image tensor.
+The script should run one forward pass.
+The script should assert output shape `[B, 2]`.
+The script should assert output dtype is floating point.
+The script should assert output contains no NaN.
+The script should assert output contains no Inf.
+The script should run two forward passes.
+The script should assert deterministic logits in eval mode.
+The script should run on CPU if possible.
+The script should run on GPU if available.
+The script should print max memory used when GPU is available.
+The script should print load time.
+The script should print forward latency.
+The script should fail if any remote download is attempted.
+The script should fail if any blocked import is present.
+The script should fail if output appears to be probabilities instead of logits unless explicitly allowed.
+
+## 107. V5 Training-To-Package Logit Parity
+Create `sn34_discriminator/src/sn34disc/packaging/check_logit_parity.py`.
+The script should load the training checkpoint model.
+The script should load the rendered package model.
+The script should feed identical deterministic test tensors.
+The script should compare raw logits.
+The script should compute max absolute difference.
+The script should compute mean absolute difference.
+The script should compute class prediction agreement.
+The script should fail if max absolute difference exceeds tolerance.
+Use tolerance `1e-4` for float32 exports.
+Use tolerance `5e-3` for bf16 or fp16 exports.
+Record parity report in artifact registry.
+No package can be pushed without a parity report.
+If LoRA is merged, parity must compare pre-merge training model against merged package model.
+If calibration is embedded, parity must compare calibrated logits.
+If image normalization differs, parity will fail and must be fixed.
+
+## 108. V5 GAS-Station Freshness Commands
+Use GASBench support for latest GAS-Station data.
+For image GAS-Station-only benchmark, run `gasbench run --image-model ./candidate_model --gasstation-only --download-latest-gasstation-data`.
+For video GAS-Station-only benchmark, run `gasbench run --video-model ./candidate_model --gasstation-only --download-latest-gasstation-data`.
+For audio GAS-Station-only benchmark, run `gasbench run --audio-model ./candidate_model --gasstation-only --download-latest-gasstation-data`.
+For current-week download only, use `gasbench download --gasstation-only`.
+For recent multi-week download, use `gasbench download --gasstation-only --num-weeks 4`.
+Use four recent weeks as the default weekly refresh window.
+Use one current week for fast smoke checks.
+Record the ISO week directories downloaded.
+Record sample counts per week.
+Record generator metadata coverage per week.
+Record whether week data was complete.
+Record whether cached data or fresh data was used.
+Do not train only on the newest week.
+Use newest week for drift detection.
+Use last four weeks for robust freshness training.
+Use older weeks as replay buffer to avoid forgetting.
+
+## 109. V5 Dataset License And Access Audit
+Create `sn34_discriminator/metadata/dataset_audit.csv`.
+Each row must include `dataset_id`.
+Each row must include `modality`.
+Each row must include `source`.
+Each row must include `license`.
+Each row must include `license_url`.
+Each row must include `gated`.
+Each row must include `requires_hf_token`.
+Each row must include `commercial_use_notes`.
+Each row must include `training_allowed`.
+Each row must include `redistribution_allowed`.
+Each row must include `revision`.
+Each row must include `download_date`.
+Each row must include `sample_count_available`.
+Each row must include `sample_count_used`.
+Each row must include `cap_reason`.
+Each row must include `risk_level`.
+Each row must include `notes`.
+No large-scale training run should start before Tier 0 and Tier 1 datasets have audit rows.
+If a dataset has unclear license, mark risk level `unknown`.
+If a dataset is gated, record access approval date.
+If a dataset has restricted use, exclude it from training until reviewed.
+If a dataset is used only for evaluation, mark it clearly.
+If a dataset is generated by BitMind or GAS-Station, still record its license and revision.
+Do not assume Hugging Face availability means training permission.
+
+## 110. V5 Dataset Revision Locking
+Use Hugging Face revision hashes where available.
+Use `snapshot_download` with explicit revision for archive-style datasets when possible.
+Use `datasets.load_dataset` with explicit revision when possible.
+Record the exact YAML config commit from local GASBench.
+Record the exact `gasbench` repo commit used for dataset inventory.
+Record the exact `bitmind-subnet` repo commit used for push behavior.
+Record the exact local plan version.
+Save dataset manifests as immutable parquet files.
+Never overwrite a manifest used in a training run.
+Every training run should reference manifest hashes.
+Every benchmark run should reference package hash.
+Every package should reference checkpoint hash.
+Every report should reference all three: manifest hash, checkpoint hash, package hash.
+
+## 111. V5 Wallet And Registration Runbook
+Before mainnet push, verify wallet exists.
+Before mainnet push, verify hotkey exists.
+Before mainnet push, verify hotkey address.
+Before mainnet push, verify hotkey is registered on netuid `34`.
+Before mainnet push, verify chain endpoint.
+Before mainnet push, verify enough balance for required operations.
+Before mainnet push, verify the package path.
+Before mainnet push, verify the package hash.
+Before mainnet push, verify the target vertical.
+Before mainnet push, verify no wrong modality is included.
+Use `gascli d push --help` as the current command source.
+Use `gascli d perf --help` as the current performance query source.
+Use `btcli` or Bittensor tooling to inspect wallet and registration.
+If hotkey is not registered, stop and register before model push.
+If registration requires TAO or burn, calculate cost before proceeding.
+If using testnet, verify current testnet netuid before registration.
+Do not use stale testnet netuid values from old notes.
+Do not push from the wrong wallet.
+Do not push from a hotkey that is not intended for SN34.
+Do not store coldkey secrets in the project directory.
+Do not commit `.env` files with wallet names if they reveal operational secrets.
+
+## 112. V5 Mainnet Push Runbook
+Activate BitMind environment.
+Run `gascli d push --help`.
+Confirm CLI still accepts `--image-model`.
+Confirm CLI still accepts `--video-model`.
+Confirm CLI still accepts `--audio-model`.
+Confirm CLI still accepts `--vertical`.
+Confirm CLI still defaults to netuid `34`.
+Run local package test.
+Run local import validation.
+Run local logit parity.
+Run local `gasbench run --image-model ./candidate_model --debug`.
+Run local `gasbench run --image-model ./candidate_model --small`.
+Run local `gasbench run --image-model ./candidate_model --full`.
+Run local `gasbench run --image-model ./candidate_model --gasstation-only --download-latest-gasstation-data`.
+Review benchmark report.
+Review package hash.
+Review wallet and hotkey.
+Then push with `gascli d push --image-model /path/to/image_detector.zip --wallet-name YOUR_WALLET --wallet-hotkey YOUR_HOTKEY --netuid 34 --vertical general`.
+After push, save terminal output.
+After push, save upload response.
+After push, save `submissions_used`.
+After push, save `submissions_max`.
+After push, save blockchain metadata result.
+After push, wait for status.
+After push, run `gascli d perf --wallet-name YOUR_WALLET --wallet-hotkey YOUR_HOTKEY --modality image --vertical general`.
+Repeat performance query until status is terminal.
+Archive all results.
+
+## 113. V5 Package Size Discovery
+The local docs do not expose a hard max ZIP size.
+Treat max server-side package size as unknown until confirmed.
+Record compressed ZIP size for every package.
+Record uncompressed directory size for every package.
+Record safetensors file size.
+Record number of parameters.
+Record expected GPU memory.
+Record load time.
+Record one-batch inference latency.
+Attempt upload only after local benchmarks pass.
+If upload fails due to size, record exact error.
+If upload warns about size, record exact warning.
+Ask BitMind Discord or current docs for confirmed limit before investing in very large ensembles.
+Do not build around DINOv3-7B until upload and runtime constraints are proven.
+Prefer DINOv3-Large for first serious package.
+Prefer one-expert package until size and runtime are measured.
+Add second expert only after one-expert package has complete size and runtime records.
+Use bf16 or fp16 weights only after confirming accuracy and calibration do not degrade badly.
+Remove unused weights before zipping.
+Remove optimizer state before zipping.
+Remove training-only config before zipping.
+Remove notebooks before zipping.
+Remove dataset cache files before zipping.
+
+## 114. V5 Package Manifest
+Every ZIP should have a generated package manifest outside the ZIP.
+The package manifest should include package name.
+The package manifest should include version.
+The package manifest should include modality.
+The package manifest should include vertical.
+The package manifest should include created timestamp.
+The package manifest should include package hash.
+The package manifest should include zip size.
+The package manifest should include uncompressed size.
+The package manifest should include weights hash.
+The package manifest should include model_config hash.
+The package manifest should include model.py hash.
+The package manifest should include checkpoint hash.
+The package manifest should include training run ID.
+The package manifest should include calibration run ID.
+The package manifest should include benchmark run IDs.
+The package manifest should include import validation status.
+The package manifest should include offline package test status.
+The package manifest should include logit parity status.
+The package manifest should include GASBench debug status.
+The package manifest should include GASBench small status.
+The package manifest should include GASBench full status.
+The package manifest should include GASBench GAS-Station-only status.
+No package should be pushed if the manifest is incomplete.
+
+## 115. V5 Implementation Milestone 0
+Create `sn34_discriminator/`.
+Create Python package layout.
+Create config folders.
+Create artifact folders.
+Create metadata folders.
+Create scripts folder.
+Create `pyproject.toml`.
+Create a minimal README.
+Create `.gitignore` that excludes datasets, checkpoints, packages, caches, and secrets.
+Create environment setup notes.
+Do not start large training before this scaffold exists.
+
+## 116. V5 Implementation Milestone 1
+Build V0 package template.
+V0 can be a tiny CNN.
+V0 must use `model_config.yaml`.
+V0 must use `model.py`.
+V0 must use `.safetensors`.
+V0 must output `[B, 2]` logits.
+V0 must pass import validation.
+V0 must pass offline package test.
+V0 must pass `gasbench --debug`.
+V0 should not be pushed.
+V0 exists only to prove the packaging pipeline.
+
+## 117. V5 Implementation Milestone 2
+Build data manifest generator.
+Read GASBench YAML configs.
+Extract dataset IDs.
+Extract modality.
+Extract real/synthetic/semisynthetic media type.
+Create Tier 0 image manifest.
+Create Tier 1 image manifest.
+Create GAS-Station recent-week manifest.
+Create validation manifest.
+Create dataset audit stub.
+Compute file hashes where feasible.
+Compute perceptual hashes for images after download.
+Save manifests as parquet.
+Save manifest metadata as JSON.
+
+## 118. V5 Implementation Milestone 3
+Build metrics module.
+Implement MCC.
+Implement Brier.
+Implement SN34 approximation with `alpha=1.2`.
+Implement SN34 approximation with `beta=1.8`.
+Implement per-dataset metrics.
+Implement per-media-type metrics.
+Implement semisynthetic false-negative rate.
+Implement real false-positive rate.
+Implement synthetic false-negative rate.
+Implement calibration curve.
+Implement ECE for analysis.
+Write unit tests against GASBench metric behavior.
+Do not trust training metrics until this module is tested.
+
+## 119. V5 Implementation Milestone 4
+Build training loop.
+Start with frozen DINOv3 features or frozen DINOv3 head training.
+Then add LoRA.
+Then add partial fine-tune if needed.
+Use deterministic config.
+Use class-balanced sampling.
+Use dataset-balanced sampling.
+Use bf16 where stable.
+Use gradient clipping.
+Use checkpoint saving.
+Use validation after each epoch.
+Save best checkpoint by SN34 score.
+Save best checkpoint by Brier as secondary.
+Record every run in experiment registry.
+
+## 120. V5 Implementation Milestone 5
+Build calibration pipeline.
+Create held-out calibration split.
+Fit temperature.
+Fit optional bias.
+Report pre-calibration Brier.
+Report post-calibration Brier.
+Report pre-calibration SN34.
+Report post-calibration SN34.
+Reject calibration if SN34 worsens.
+Reject calibration if it hides class collapse.
+Save calibration parameters.
+Embed calibration in package.
+Verify calibrated package parity.
+
+## 121. V5 Implementation Milestone 6
+Build package renderer.
+Render `model.py`.
+Render `model_config.yaml`.
+Export merged weights.
+Export calibration parameters.
+Copy local config if required.
+Validate imports.
+Run offline package test.
+Run logit parity.
+Zip package.
+Generate package manifest.
+Run GASBench debug.
+Run GASBench small.
+Run GASBench full when ready.
+Archive all outputs.
+
+## 122. V5 Implementation Milestone 7
+Build benchmark parser.
+Parse GASBench `results.json`.
+Parse GASBench `summary.txt` if present.
+Parse GASBench `records.parquet`.
+Extract overall metrics.
+Extract per-dataset metrics.
+Extract per-generator metrics when available.
+Extract GAS-Station week metrics when available.
+Extract runtime.
+Extract skipped samples.
+Extract errors.
+Write `failure_report.csv`.
+Write `benchmark_report.md`.
+Write model comparison table.
+Use parser output for push decision.
+
+## 123. V5 Implementation Milestone 8
+Build weekly refresh job.
+Download latest GAS-Station data.
+Update GAS-Station manifest.
+Compute freshness delta.
+Update replay buffer.
+Run drift monitor.
+Select hard examples.
+Train candidate.
+Calibrate candidate.
+Benchmark candidate.
+Compare against deployed package.
+Produce weekly decision report.
+Push only after manual approval.
+
+## 124. V5 Implementation Milestone 9
+Build operations registry.
+Create `runs/experiments`.
+Create `runs/packages`.
+Create `runs/benchmarks`.
+Create `runs/submissions`.
+Create `runs/reports`.
+Every experiment gets an ID.
+Every package gets an ID.
+Every benchmark gets an ID.
+Every submission gets an ID.
+Every pushed model must link to its package ID.
+Every package must link to training and calibration IDs.
+Every benchmark must link to package ID.
+Every report must link to benchmark IDs.
+This prevents confusion after multiple weekly iterations.
+
+## 125. V5 Final Missing-Item Verdict
+The strategy is complete enough to begin implementation.
+The plan is not complete if it remains only a document.
+The immediate next step is not more architecture research.
+The immediate next step is to build the V0 package scaffold.
+The second step is to build the data manifest and metric modules.
+The third step is to train the first DINOv3 baseline.
+The fourth step is to package and benchmark.
+The fifth step is to push only if the package clears all V5 gates.
+Do not add more advanced model branches until V0 packaging and V1 training work.
+Do not add video until image packaging, scoring, calibration, and weekly refresh are stable.
+Do not add audio until image is economically credible and video has at least a baseline.
+The project should now move from planning to implementation.

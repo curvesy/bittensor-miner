@@ -1,0 +1,34 @@
+{
+  "recorded_at": "2026-04-26T22:35:26+04:00",
+  "hostname": "sina",
+  "python_command": {
+    "python": "not found on PATH",
+    "python3": "Python 3.13.3"
+  },
+  "gpu": {
+    "nvidia_smi_status": "failed",
+    "message": "NVIDIA-SMI could not communicate with the NVIDIA driver"
+  },
+  "bitmind_subnet": {
+    "version": "4.6.1",
+    "commit": "b9c93b0f65386b57f9564c2fc7074ca9538e3b93"
+  },
+  "gasbench": {
+    "version": "0.6.5",
+    "commit": "d543cfffa8deaf2818f2d3b28201a35e2c3306a0"
+  },
+  "cli_status": {
+    "gascli_on_path": false,
+    "gasbench_on_path": false,
+    "gas_cli_module_from_bitmind_subnet": true,
+    "gasbench_module_from_local_repo": false,
+    "gasbench_missing_dependency": "decord"
+  },
+  "data_root_status": {
+    "planned_data_root": "/data/sn34",
+    "created": false,
+    "error": "Permission denied / read-only filesystem",
+    "local_fallback": "sn34_discriminator/.local_data/sn34"
+  }
+}
+

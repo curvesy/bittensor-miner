@@ -1,0 +1,10 @@
+name: image_v0_tiny
+modality: image
+purpose: optional_tiny_package_smoke
+model:
+  backbone: tiny_cnn
+  num_classes: 2
+  image_size: 224
+notes:
+  - Optional because direct DINO smoke package is allowed.
+

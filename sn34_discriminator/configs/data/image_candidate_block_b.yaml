@@ -1,0 +1,57 @@
+name: image_candidate_block_b
+modality: image
+stage: candidate_data
+description: Block B image candidate data sources before serious DINOv3-B/L reruns.
+
+minimum_gate:
+  real_images: 5000
+  pure_synthetic_images: 5000
+  semisynthetic_or_hard_images: 1000
+  synthetic_generator_families: 5
+  gasstation_weeks: 2
+
+better_before_expensive_gpu:
+  real_images: 25000
+  pure_synthetic_images: 25000
+  semisynthetic_or_hard_images: 5000
+  synthetic_generator_families: 6
+  gasstation_weeks: 4
+
+gasbench_small_wave:
+  real:
+    - flickr30k
+    - eidon-image
+    - openfake-real
+    - fakeclue-real-doc
+    - fairface
+  synthetic:
+    - gasstation-generated-images
+    - klingai-images
+    - nano-banana-150k
+    - Dalle-3-1M
+    - journeydb
+    - genimage-midjourney
+    - ideogram-27k
+    - aura-imagegen
+    - openfake-fake
+    - bananamark-dataset
+    - fakeclue-fake-doc
+    - pica-100k
+  semisynthetic:
+    - face-swap
+
+sampling_policy:
+  class_balance: true
+  generator_family_balance: true
+  max_single_dataset_fraction: 0.15
+  target_gasstation_fraction: 0.30
+  train_per_class_candidate: 3500
+  val_per_class_candidate: 750
+  calibration_per_class_candidate: 750
+  seed: 34
+
+notes:
+  - Use GASBench small waves first to avoid unbounded archives.
+  - Use snapshot/full mode only after source behavior and size are measured.
+  - Candidate splits must be separate from proof splits.
+  - Candidate gate can fail while downloading; do not train serious DINOv3-L until it passes.

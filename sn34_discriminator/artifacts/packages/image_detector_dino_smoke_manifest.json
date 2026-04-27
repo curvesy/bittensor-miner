@@ -1,0 +1,252 @@
+{
+  "calibration_id": null,
+  "checkpoint_id": null,
+  "created_at_unix": 1777252392,
+  "debug_benchmark_id": null,
+  "full_benchmark_id": null,
+  "gasstation_benchmark_id": null,
+  "import_validation_status": {
+    "findings": [],
+    "imports": [
+      "safetensors.torch",
+      "torch",
+      "torch.nn",
+      "torch.nn.functional"
+    ],
+    "model_py": "sn34_discriminator/packages/image_detector_dino_smoke/model.py",
+    "status": "pass"
+  },
+  "logit_parity_status": {
+    "batch_size": 4,
+    "candidate_package": "sn34_discriminator/packages/image_detector_dino_smoke",
+    "dtype": "fp32",
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "prediction_agreement": 1.0,
+    "reference_package": "sn34_discriminator/packages/image_detector_dino_smoke",
+    "status": "pass",
+    "tolerance": 0.0001
+  },
+  "modality": "image",
+  "model_config_sha256": "7f26b14d67fd40f631e3dd557bcdce6578c3722a7b989648d920ad3748264acd",
+  "model_id": "image_detector_dino_smoke",
+  "model_py_sha256": "6a006023fda13d3b4544a23cd365887f3e4679d775e23f5bb63920c67917e00d",
+  "offline_test_status": {
+    "batch_sizes": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "dtypes": [
+      "fp32",
+      "bf16"
+    ],
+    "golden_report": "sn34_discriminator/packages/image_detector_dino_smoke/golden_logits.json",
+    "golden_status": "pass",
+    "gpu_available": false,
+    "load_ms": 7.281374999365653,
+    "network_blocked": true,
+    "package_dir": "sn34_discriminator/packages/image_detector_dino_smoke",
+    "results": [
+      {
+        "batch_size": 1,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 2.233594999779598,
+        "finite": true,
+        "logits_signature": [
+          -0.16327775,
+          0.17934448
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          1,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 2,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 3.0739949997951044,
+        "finite": true,
+        "logits_signature": [
+          -0.16327773,
+          0.17934445,
+          -0.16317986,
+          0.1793083
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          2,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 4,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 6.535050999445957,
+        "finite": true,
+        "logits_signature": [
+          -0.16327776,
+          0.17934445,
+          -0.16317984,
+          0.17930831,
+          -0.16297685,
+          0.17927454,
+          -0.16309516,
+          0.17952776
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          4,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 8,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 11.468711001725751,
+        "finite": true,
+        "logits_signature": [
+          -0.16327776,
+          0.17934445,
+          -0.16317984,
+          0.17930831,
+          -0.16297685,
+          0.17927454,
+          -0.16309516,
+          0.17952776,
+          -0.16324057,
+          0.17932555,
+          -0.16308865,
+          0.17929062,
+          -0.16285266,
+          0.17927893,
+          -0.16327642,
+          0.1793434
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          8,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 1,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 1.2211749999551103,
+        "finite": true,
+        "logits_signature": [
+          -0.16308594,
+          0.1796875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          1,
+          2
+        ],
+        "test_dtype": "bf16"
+      },
+      {
+        "batch_size": 2,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 1.238147000549361,
+        "finite": true,
+        "logits_signature": [
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          2,
+          2
+        ],
+        "test_dtype": "bf16"
+      },
+      {
+        "batch_size": 4,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 2.4301989997184137,
+        "finite": true,
+        "logits_signature": [
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          4,
+          2
+        ],
+        "test_dtype": "bf16"
+      },
+      {
+        "batch_size": 8,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 6.179837999297888,
+        "finite": true,
+        "logits_signature": [
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875,
+          -0.16308594,
+          0.1796875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          8,
+          2
+        ],
+        "test_dtype": "bf16"
+      }
+    ],
+    "status": "pass",
+    "weights_path": "sn34_discriminator/packages/image_detector_dino_smoke/model.safetensors"
+  },
+  "package_id": "image_detector_dino_smoke",
+  "package_path": "sn34_discriminator/packages/image_detector_dino_smoke",
+  "package_sha256": "844bd20770be62e6798995a822fdf75c82f1a6215b78f76f81a5a80af566970a",
+  "previous_zip_path_for_rollback": null,
+  "slot_id": null,
+  "slot_role": null,
+  "small_benchmark_id": null,
+  "training_run_id": null,
+  "uncompressed_size_bytes": 9593,
+  "validation_report": null,
+  "vertical": "general",
+  "weights_sha256": {
+    "model.safetensors": "dbf43f1c3b621c9b826e830567ec95052d172803382b052423fa6ea6dc6a0924"
+  },
+  "zip_path": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/packages/image_detector_dino_smoke.zip",
+  "zip_size_bytes": 2427
+}

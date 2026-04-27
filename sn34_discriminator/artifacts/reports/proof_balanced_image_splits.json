@@ -1,0 +1,36 @@
+{
+  "by_dataset": {
+    "face-swap": 944,
+    "flickr30k": 1000,
+    "gasstation-generated-images": 56
+  },
+  "by_media_type": {
+    "real": 1000,
+    "semisynthetic": 944,
+    "synthetic": 56
+  },
+  "by_split_label": {
+    "calibration:0": 150,
+    "calibration:1": 150,
+    "train:0": 700,
+    "train:1": 700,
+    "val:0": 150,
+    "val:1": 150
+  },
+  "leakage": {
+    "checks": [
+      {
+        "key": "sha256",
+        "leaking_groups": 0
+      },
+      {
+        "key": "phash",
+        "leaking_groups": 0
+      }
+    ],
+    "status": "pass"
+  },
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/proof_balanced_image_splits.parquet",
+  "rows": 2000,
+  "status": "pass"
+}

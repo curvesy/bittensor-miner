@@ -1,0 +1,15 @@
+name: image_v15_dinov3_lora
+modality: image
+model:
+  backbone: facebook/dinov3-vitl16-pretrain-lvd1689m
+adaptation:
+  method: lora
+  ranks: [16, 32]
+  target_modules: attention_projection_first
+export:
+  merge_lora: true
+  package_imports_peft: false
+loss:
+  ce_weight: 1.0
+  brier_weight: 0.25
+

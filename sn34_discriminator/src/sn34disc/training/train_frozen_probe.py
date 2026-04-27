@@ -1,0 +1,282 @@
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import torch
+from PIL import Image
+from safetensors.torch import save_file
+from torch.utils.data import DataLoader, Dataset
+
+from sn34disc.data.common import write_json, write_parquet
+from sn34disc.evaluation.metrics import compute_binary_metrics
+from sn34disc.models.dinov3_binary import Dinov3BinaryClassifier, build_processor, inspect_backbone
+from sn34disc.training.losses import ce_plus_brier_loss
+
+
+def _maybe_start_mlflow(enabled: bool, output_dir: Path, params: dict[str, Any]) -> Any:
+    if not enabled:
+        return None
+    try:
+        import mlflow  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise RuntimeError("MLflow tracking requested but mlflow is not installed") from exc
+    tracking_dir = output_dir / "mlruns"
+    mlflow.set_tracking_uri(tracking_dir.resolve().as_uri())
+    mlflow.set_experiment("sn34_dino_frozen_probe")
+    run = mlflow.start_run()
+    mlflow.log_params(params)
+    return mlflow, run
+
+
+def _mlflow_log_metrics(mlflow_state: Any, prefix: str, metrics: dict[str, Any], step: int) -> None:
+    if mlflow_state is None:
+        return
+    mlflow, _ = mlflow_state
+    numeric = {f"{prefix}_{k}": float(v) for k, v in metrics.items() if isinstance(v, (int, float)) and v == v}
+    mlflow.log_metrics(numeric, step=step)
+
+
+def _mlflow_end(mlflow_state: Any, output_dir: Path) -> None:
+    if mlflow_state is None:
+        return
+    mlflow, _ = mlflow_state
+    report = output_dir / "train_report.json"
+    if report.exists():
+        mlflow.log_artifact(str(report))
+    mlflow.end_run()
+
+
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+class ManifestImageDataset(Dataset):
+    def __init__(self, df: pd.DataFrame):
+        self.df = df.reset_index(drop=True)
+
+    def __len__(self) -> int:
+        return len(self.df)
+
+    def __getitem__(self, idx: int) -> dict[str, Any]:
+        row = self.df.iloc[idx]
+        image = Image.open(row["local_path"]).convert("RGB")
+        return {
+            "image": image,
+            "label": int(row["label"]),
+            "dataset": str(row["dataset"]),
+            "media_type": str(row["media_type"]),
+            "generator_model": None if pd.isna(row.get("generator_model")) else str(row.get("generator_model")),
+            "iso_week": None if pd.isna(row.get("gasstation_week")) else str(row.get("gasstation_week")),
+            "sample_id": str(row["sample_id"]),
+        }
+
+
+def build_dataloader(df: pd.DataFrame, processor: Any, batch_size: int, shuffle: bool) -> DataLoader:
+    dataset = ManifestImageDataset(df)
+
+    def collate(items: list[dict[str, Any]]) -> dict[str, Any]:
+        images = [item["image"] for item in items]
+        enc = processor(images=images, return_tensors="pt")
+        return {
+            "pixel_values": enc["pixel_values"],
+            "labels": torch.tensor([item["label"] for item in items], dtype=torch.long),
+            "dataset_name": [item["dataset"] for item in items],
+            "media_type": [item["media_type"] for item in items],
+            "generator_model": [item["generator_model"] for item in items],
+            "iso_week": [item["iso_week"] for item in items],
+            "sample_id": [item["sample_id"] for item in items],
+        }
+
+    return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, num_workers=0, collate_fn=collate)
+
+
+@torch.no_grad()
+def evaluate(model: torch.nn.Module, loader: DataLoader, device: torch.device) -> tuple[dict[str, Any], pd.DataFrame]:
+    model.eval()
+    rows: list[dict[str, Any]] = []
+    for batch in loader:
+        start = time.perf_counter()
+        logits = model(batch["pixel_values"].to(device))
+        elapsed = (time.perf_counter() - start) * 1000.0
+        probs = torch.softmax(logits.float(), dim=1).cpu().numpy()
+        preds = probs.argmax(axis=1)
+        labels = batch["labels"].cpu().numpy()
+        for i in range(len(labels)):
+            rows.append(
+                {
+                    "status": "ok",
+                    "label": int(labels[i]),
+                    "predicted": int(preds[i]),
+                    "probs": probs[i].tolist(),
+                    "correct": bool(preds[i] == labels[i]),
+                    "dataset_name": batch["dataset_name"][i],
+                    "media_type": batch["media_type"][i],
+                    "generator_model": batch["generator_model"][i],
+                    "iso_week": batch["iso_week"][i],
+                    "sample_id": batch["sample_id"][i],
+                    "inference_time_ms": elapsed / max(1, len(labels)),
+                }
+            )
+    df = pd.DataFrame(rows)
+    metrics = compute_binary_metrics(
+        df["label"].to_numpy(dtype=np.int64),
+        np.vstack(df["probs"].map(np.asarray).to_numpy()),
+        df["media_type"].astype(str).to_numpy(),
+    ).to_dict()
+    return metrics, df
+
+
+def save_head_safetensors(model: Dinov3BinaryClassifier, output: Path) -> None:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    state = {k: v.detach().cpu().contiguous() for k, v in model.head.state_dict().items()}
+    save_file(state, str(output))
+
+
+def train(
+    manifest_path: Path,
+    model_name: str,
+    output_dir: Path,
+    epochs: int = 3,
+    batch_size: int = 16,
+    lr: float = 1e-3,
+    weight_decay: float = 1e-4,
+    seed: int = 34,
+    enable_mlflow: bool = False,
+) -> dict[str, Any]:
+    set_seed(seed)
+    df = pd.read_parquet(manifest_path)
+    train_df = df[df["split"] == "train"].copy()
+    val_df = df[df["split"] == "val"].copy()
+    cal_df = df[df["split"] == "calibration"].copy()
+
+    processor = build_processor(model_name, token=True)
+    spec = inspect_backbone(model_name, token=True)
+    train_loader = build_dataloader(train_df, processor, batch_size=batch_size, shuffle=True)
+    val_loader = build_dataloader(val_df, processor, batch_size=batch_size, shuffle=False)
+    cal_loader = build_dataloader(cal_df, processor, batch_size=batch_size, shuffle=False)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = Dinov3BinaryClassifier(model_name, token=True)
+    model.freeze_backbone()
+    model.to(device)
+
+    optimizer = torch.optim.AdamW(model.head.parameters(), lr=lr, weight_decay=weight_decay)
+    history: list[dict[str, Any]] = []
+    best_val_sn34 = -1.0
+    output_dir.mkdir(parents=True, exist_ok=True)
+    best_head_path = output_dir / "frozen_probe_head.safetensors"
+    mlflow_state = _maybe_start_mlflow(
+        enable_mlflow,
+        output_dir,
+        {
+            "manifest_path": str(manifest_path),
+            "model_name": model_name,
+            "epochs": epochs,
+            "batch_size": batch_size,
+            "lr": lr,
+            "weight_decay": weight_decay,
+            "seed": seed,
+            "stage": "proof_or_candidate",
+        },
+    )
+
+    try:
+        for epoch in range(1, epochs + 1):
+            model.train()
+            total_loss = 0.0
+            total_batches = 0
+            for batch in train_loader:
+                optimizer.zero_grad(set_to_none=True)
+                pixel_values = batch["pixel_values"].to(device)
+                labels = batch["labels"].to(device)
+                logits = model(pixel_values)
+                loss = ce_plus_brier_loss(logits, labels, brier_weight=0.25)
+                loss.backward()
+                optimizer.step()
+                total_loss += float(loss.item())
+                total_batches += 1
+
+            train_metrics, _ = evaluate(model, train_loader, device)
+            val_metrics, val_records = evaluate(model, val_loader, device)
+            cal_metrics, cal_records = evaluate(model, cal_loader, device)
+            epoch_row = {
+                "epoch": epoch,
+                "train_loss": total_loss / max(1, total_batches),
+                "train": train_metrics,
+                "val": val_metrics,
+                "calibration": cal_metrics,
+            }
+            history.append(epoch_row)
+            _mlflow_log_metrics(mlflow_state, "train", train_metrics | {"loss": epoch_row["train_loss"]}, epoch)
+            _mlflow_log_metrics(mlflow_state, "val", val_metrics, epoch)
+            _mlflow_log_metrics(mlflow_state, "calibration", cal_metrics, epoch)
+            if val_metrics["sn34_score"] > best_val_sn34:
+                best_val_sn34 = float(val_metrics["sn34_score"])
+                save_head_safetensors(model, best_head_path)
+                write_parquet(val_records, output_dir / "best_val_records.parquet")
+                write_parquet(cal_records, output_dir / "best_calibration_records.parquet")
+    except Exception:
+        if mlflow_state is not None:
+            mlflow_state[0].end_run(status="FAILED")
+        raise
+
+    report = {
+        "status": "pass",
+        "model_name": model_name,
+        "device": str(device),
+        "backbone_hidden_size": spec.hidden_size,
+        "image_mean": spec.image_mean,
+        "image_std": spec.image_std,
+        "image_size": spec.image_size,
+        "epochs": epochs,
+        "batch_size": batch_size,
+        "lr": lr,
+        "weight_decay": weight_decay,
+        "best_val_sn34": best_val_sn34,
+        "head_safetensors": str(best_head_path),
+        "history": history,
+    }
+    write_json(output_dir / "train_report.json", report)
+    _mlflow_end(mlflow_state, output_dir)
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Train frozen DINOv3 probe on proof split.")
+    parser.add_argument("--manifest", type=Path, default=Path("sn34_discriminator/artifacts/manifests/proof_balanced_image_splits.parquet"))
+    parser.add_argument("--model-name", default="facebook/dinov3-vitb16-pretrain-lvd1689m")
+    parser.add_argument("--output-dir", type=Path, default=Path("sn34_discriminator/runs/experiments/frozen_probe_dinov3_b"))
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--seed", type=int, default=34)
+    parser.add_argument("--enable-mlflow", action="store_true")
+    args = parser.parse_args()
+    report = train(
+        args.manifest,
+        args.model_name,
+        args.output_dir,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        weight_decay=args.weight_decay,
+        seed=args.seed,
+        enable_mlflow=args.enable_mlflow,
+    )
+    print(f"wrote {args.output_dir / 'train_report.json'} best_val_sn34={report['best_val_sn34']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

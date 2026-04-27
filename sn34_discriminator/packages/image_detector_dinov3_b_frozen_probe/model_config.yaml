@@ -1,0 +1,24 @@
+name: image_detector_dinov3_b_frozen_probe
+version: 0.1.0
+modality: image
+dtype: bfloat16
+preprocessing:
+  resize:
+  - 224
+  - 224
+  normalize:
+    mean: &id001
+    - 0.485
+    - 0.456
+    - 0.406
+    std: &id002
+    - 0.229
+    - 0.224
+    - 0.225
+model:
+  num_classes: 2
+  weights_file: head.safetensors
+  image_size: 224
+  image_mean: *id001
+  image_std: *id002
+  backbone_file: backbone.safetensors

@@ -1,0 +1,31 @@
+{
+  "exact_duplicate_rows": 0,
+  "missing_phash": 0,
+  "output": "sn34_discriminator/artifacts/manifests/proof_balanced_image_splits_deduped.parquet",
+  "phash_duplicate_rows": 2,
+  "rows": 2000,
+  "split_leakage": [
+    {
+      "left_split": "calibration",
+      "phash_overlap_rows": 0,
+      "right_split": "train",
+      "sha256_overlap_rows": 0,
+      "status": "pass"
+    },
+    {
+      "left_split": "calibration",
+      "phash_overlap_rows": 0,
+      "right_split": "val",
+      "sha256_overlap_rows": 0,
+      "status": "pass"
+    },
+    {
+      "left_split": "train",
+      "phash_overlap_rows": 0,
+      "right_split": "val",
+      "sha256_overlap_rows": 0,
+      "status": "pass"
+    }
+  ],
+  "status": "pass"
+}

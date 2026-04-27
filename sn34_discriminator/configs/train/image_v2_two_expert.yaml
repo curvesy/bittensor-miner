@@ -1,0 +1,15 @@
+name: image_v2_two_expert
+modality: image
+experts:
+  expert_a:
+    backbone: facebook/dinov3-vitl16-pretrain-lvd1689m
+    role: broad
+  expert_b:
+    backbone: facebook/dinov3-vith16plus-pretrain-lvd1689m
+    role: high_resolution_robustness
+fusion:
+  type: logit_average
+  calibrate_after_fusion: true
+gate:
+  require_v1_stable: true
+

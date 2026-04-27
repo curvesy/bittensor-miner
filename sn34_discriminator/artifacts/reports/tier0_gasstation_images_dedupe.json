@@ -1,0 +1,8 @@
+{
+  "exact_duplicate_rows": 0,
+  "missing_phash": 0,
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/tier0_gasstation_images_manifest_deduped.parquet",
+  "phash_duplicate_rows": 0,
+  "rows": 58,
+  "status": "pass"
+}

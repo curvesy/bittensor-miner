@@ -1,0 +1,15 @@
+{
+  "by_dataset": {
+    "gasstation-generated-images": 58
+  },
+  "by_gasstation_week": {
+    "2026W17": 58
+  },
+  "by_label": {
+    "1": 58
+  },
+  "input_rows": 58,
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/tier0_gasstation_images_sample.parquet",
+  "sample_rows": 58,
+  "status": "pass"
+}

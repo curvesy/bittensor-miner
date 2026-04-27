@@ -1,0 +1,2 @@
+
+{"accuracy": 1.0, "benchmark_id": "5b928fd9-5abb-4d17-8840-ccf031e7fbd7", "binary_brier": 0.13662312554511508, "event": "benchmark_completed", "modality": "image", "mode": "debug", "notes": "Smoke package only; tiny all-synthetic debug cache, not a real model-quality signal.", "package_id": "image_detector_dino_smoke", "results_path": "sn34_discriminator/artifacts/benchmarks/image_20260427_015004/results.json", "sn34_score": 0.3238232499019294, "total_samples": 58, "ts_unix": 1777244756}

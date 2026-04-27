@@ -1,0 +1,14 @@
+name: image_tier0_gasstation
+modality: image
+tier: 0
+description: Fresh GAS-Station image data.
+sources:
+  - repo: gasstation/gs-images-v3
+    role: freshness
+    target_mix: 0.30
+access:
+  inspection_mode: streaming
+  training_mode: snapshot
+output:
+  manifest: artifacts/manifests/image_tier0_gasstation.parquet
+

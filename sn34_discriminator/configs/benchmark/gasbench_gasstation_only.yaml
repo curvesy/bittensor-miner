@@ -1,0 +1,6 @@
+name: gasbench_gasstation_only
+mode: gasstation-only
+download_latest_gasstation_data: true
+cache_dir: ${GASBENCH_CACHE}
+results_dir: artifacts/benchmarks/gasstation_only
+

@@ -1,0 +1,13 @@
+{
+  "findings": [],
+  "imports": [
+    "pathlib",
+    "safetensors.torch",
+    "torch",
+    "torch.nn",
+    "torch.nn.functional",
+    "transformers"
+  ],
+  "model_py": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/model.py",
+  "status": "pass"
+}

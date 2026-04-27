@@ -1,0 +1,35 @@
+{
+  "batch_sizes": [
+    1
+  ],
+  "dtypes": [
+    "fp32"
+  ],
+  "golden_report": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/golden_logits.json",
+  "golden_status": "created",
+  "gpu_available": false,
+  "load_ms": 7203.773759001706,
+  "network_blocked": true,
+  "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "results": [
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 306.5514770005393,
+      "finite": true,
+      "logits_signature": [
+        0.77023482,
+        0.51457685
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "fp32"
+    }
+  ],
+  "status": "pass",
+  "weights_path": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/head.safetensors"
+}

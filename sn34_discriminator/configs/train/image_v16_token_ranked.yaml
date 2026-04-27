@@ -1,0 +1,11 @@
+name: image_v16_token_ranked
+modality: image
+model:
+  backbone: facebook/dinov3-vitl16-pretrain-lvd1689m
+  head: mac
+pooling:
+  token_ranking: true
+  keep_fraction: 0.5
+notes:
+  - Promoted early because token ranking and MAC head are low-cost.
+

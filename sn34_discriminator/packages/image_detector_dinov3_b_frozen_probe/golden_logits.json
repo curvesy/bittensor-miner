@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "logits_signature": [
+        0.77023482,
+        0.51457685
+      ],
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "logits_signature": [
+        0.7734375,
+        0.51171875
+      ],
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "bf16"
+    }
+  ],
+  "status": "golden"
+}

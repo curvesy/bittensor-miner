@@ -1,0 +1,49 @@
+{
+  "after": {
+    "accuracy": 1.0,
+    "balanced_accuracy": 0.5,
+    "binary_cross_entropy": 0.4608384276615989,
+    "brier": 0.13662312454055514,
+    "ece": 0.36862804134365706,
+    "fn": 0,
+    "fp": 0,
+    "mcc": 0.0,
+    "real_fpr": null,
+    "semisynthetic_fnr": null,
+    "sn34_score": 0.32382325248420096,
+    "synthetic_fnr": 0.0,
+    "tn": 0,
+    "total": 58,
+    "tp": 58
+  },
+  "before": {
+    "accuracy": 1.0,
+    "balanced_accuracy": 0.5,
+    "binary_cross_entropy": 0.4608384276615989,
+    "brier": 0.13662312454055514,
+    "ece": 0.36862804134365706,
+    "fn": 0,
+    "fp": 0,
+    "mcc": 0.0,
+    "real_fpr": null,
+    "semisynthetic_fnr": null,
+    "sn34_score": 0.32382325248420096,
+    "synthetic_fnr": 0.0,
+    "tn": 0,
+    "total": 58,
+    "tp": 58
+  },
+  "bias": [
+    0.0,
+    0.0
+  ],
+  "brier_weight": 0.05,
+  "calibration_safetensors": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/calibration/step6_smoke_calibrator.safetensors",
+  "reason": "calibration requires both real label 0 and synthetic label 1",
+  "status": "skipped_insufficient_class_coverage",
+  "temperature": 1.0,
+  "unique_labels": [
+    1
+  ],
+  "use_bias": true
+}

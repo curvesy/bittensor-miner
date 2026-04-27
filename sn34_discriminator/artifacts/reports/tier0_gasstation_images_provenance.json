@@ -1,0 +1,7 @@
+{
+  "c2pa_available": false,
+  "note": "C2PA extraction is offline-only; submitted model.py must not import c2pa.",
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/tier0_gasstation_images_manifest_provenance.parquet",
+  "rows": 58,
+  "status": "pass"
+}

@@ -1,0 +1,11 @@
+{
+  "findings": [],
+  "imports": [
+    "safetensors.torch",
+    "torch",
+    "torch.nn",
+    "torch.nn.functional"
+  ],
+  "model_py": "sn34_discriminator/packages/image_detector_dino_smoke/model.py",
+  "status": "pass"
+}

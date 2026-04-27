@@ -1,0 +1,18 @@
+name: image_v1_frozen_probe
+modality: image
+model:
+  backbone: facebook/dinov3-vitl16-pretrain-lvd1689m
+  fallback_backbone: facebook/dinov3-vitb16-pretrain-lvd1689m
+  frozen_backbone: true
+  heads:
+    - cls
+    - cls_mean_patch
+    - token_ranked
+    - mac
+precision:
+  train: bfloat16
+  fallback: float32
+loss:
+  ce_weight: 1.0
+  brier_weight: 0.25
+

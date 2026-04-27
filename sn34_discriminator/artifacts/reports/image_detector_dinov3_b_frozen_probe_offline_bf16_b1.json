@@ -1,0 +1,33 @@
+{
+  "batch_sizes": [
+    1
+  ],
+  "dtypes": [
+    "bf16"
+  ],
+  "gpu_available": false,
+  "load_ms": 7036.515370999041,
+  "network_blocked": true,
+  "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "results": [
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "elapsed_ms": 1314.4609780010796,
+      "finite": true,
+      "logits_signature": [
+        0.7734375,
+        0.51171875
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "bf16"
+    }
+  ],
+  "status": "pass",
+  "weights_path": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/head.safetensors"
+}

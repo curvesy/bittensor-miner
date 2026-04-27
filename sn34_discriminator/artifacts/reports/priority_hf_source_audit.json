@@ -1,0 +1,12 @@
+{
+  "available": 13,
+  "by_status": {
+    "available": 13
+  },
+  "error_repos": [],
+  "errors": 0,
+  "gated_true": 0,
+  "parquet": "sn34_discriminator/artifacts/manifests/priority_hf_source_audit.parquet",
+  "rows": 13,
+  "status": "pass"
+}

@@ -1,0 +1,98 @@
+{
+  "calibration_id": null,
+  "checkpoint_id": null,
+  "created_at_unix": 1777253076,
+  "debug_benchmark_id": null,
+  "full_benchmark_id": null,
+  "gasstation_benchmark_id": null,
+  "import_validation_status": {
+    "findings": [],
+    "imports": [
+      "pathlib",
+      "safetensors.torch",
+      "torch",
+      "torch.nn",
+      "torch.nn.functional",
+      "transformers"
+    ],
+    "model_py": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/model.py",
+    "status": "pass"
+  },
+  "logit_parity_status": {
+    "status": "missing"
+  },
+  "modality": "image",
+  "model_config_sha256": "89e65799eefc9de262caa0850771649e490ba2d6fd3d077c997e058cd26639e4",
+  "model_id": "image_detector_dinov3_b_frozen_probe",
+  "model_py_sha256": "b2e114ef9f79d120603d28481360e1dd050f1ccf3a0e3b43dcdc884c07e8040a",
+  "offline_test_status": {
+    "batch_sizes": [
+      1
+    ],
+    "dtypes": [
+      "fp32",
+      "bf16"
+    ],
+    "golden_report": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/golden_logits.json",
+    "golden_status": "updated",
+    "gpu_available": false,
+    "load_ms": 7201.582405999943,
+    "network_blocked": true,
+    "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+    "results": [
+      {
+        "batch_size": 1,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 298.15181199955987,
+        "finite": true,
+        "logits_signature": [
+          0.77023482,
+          0.51457685
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          1,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 1,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 1320.9471890004352,
+        "finite": true,
+        "logits_signature": [
+          0.7734375,
+          0.51171875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          1,
+          2
+        ],
+        "test_dtype": "bf16"
+      }
+    ],
+    "status": "pass",
+    "weights_path": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/head.safetensors"
+  },
+  "package_id": "image_detector_dinov3_b_frozen_probe",
+  "package_path": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "package_sha256": "db418a63a07bc5fa2b10c93847c4a47046c88ff0c932e6a1305df1d772558a4f",
+  "previous_zip_path_for_rollback": null,
+  "slot_id": null,
+  "slot_role": null,
+  "small_benchmark_id": null,
+  "training_run_id": null,
+  "uncompressed_size_bytes": 342684006,
+  "validation_report": null,
+  "vertical": "general",
+  "weights_sha256": {
+    "backbone.safetensors": "9a21ac3df0c63839d62612dda6f454d816c25611cc7a52966ed5a5a94921dc8b",
+    "head.safetensors": "e3c9310676a39a9060925302f5fef2965c692b39ff4c476fd30b17f98d651a7b"
+  },
+  "zip_path": "sn34_discriminator/artifacts/packages/image_detector_dinov3_b_frozen_probe.zip",
+  "zip_size_bytes": 318232118
+}

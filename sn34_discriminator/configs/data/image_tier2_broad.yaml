@@ -1,0 +1,15 @@
+name: image_tier2_broad
+modality: image
+tier: 2
+description: Breadth data for domain coverage after core pipeline works.
+sources:
+  candidates:
+    - bitmind/bm-eidon-image
+    - bitmind/celeb-a-hq
+    - bitmind/ffhq-256
+    - bitmind/MS-COCO-unique-256
+    - bitmind/open-image-v7-256
+    - detection-datasets/fashionpedia
+output:
+  manifest: artifacts/manifests/image_tier2_broad.parquet
+

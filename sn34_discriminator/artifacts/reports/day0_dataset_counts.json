@@ -1,0 +1,12 @@
+{
+  "source": "gasbench/src/gasbench/dataset/configs",
+  "counts_by_config": {
+    "audio_datasets.yaml": 106,
+    "image_datasets.yaml": 104,
+    "image_human_datasets.yaml": 49,
+    "video_datasets.yaml": 125,
+    "video_human_datasets.yaml": 13
+  },
+  "total_dataset_entries": 397
+}
+

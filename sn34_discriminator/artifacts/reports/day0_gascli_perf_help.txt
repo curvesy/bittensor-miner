@@ -1,0 +1,15 @@
+Usage: python -m gas.cli discriminator performance [OPTIONS]
+
+  Query your discriminator's benchmark performance (epistula-authenticated).
+
+Options:
+  --wallet-name TEXT              Bittensor wallet name
+  --wallet-hotkey TEXT            Bittensor hotkey name
+  --modality [image|video|audio]  Filter by modality
+  --vertical [general|human]      Filter by vertical
+  --api-url TEXT                  GAS API base URL (default: production)
+  --help                          Show this message and exit.
+
+Note: `gascli` is not installed on PATH in this shell. This help was captured with:
+`python3 -m gas.cli d perf --help` from `bitmind-subnet/`.
+

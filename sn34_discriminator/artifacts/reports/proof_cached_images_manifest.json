@@ -1,0 +1,34 @@
+{
+  "by_gasstation_week": {
+    "2026W17": 58
+  },
+  "by_generator_model": {
+    "DeepFloyd/IF": 1,
+    "Flux.2": 33,
+    "Lykon/dreamshaper-8-inpainting": 1,
+    "SG161222/RealVisXL_V4.0": 1,
+    "THUDM/CogView4-6B": 1,
+    "black-forest-labs/FLUX.1-dev": 1,
+    "cagliostrolab/animagine-xl-3.1": 1,
+    "deepseek-ai/Janus-Pro-7B": 1,
+    "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 1,
+    "face-swap": 999,
+    "prompthero/openjourney-v4": 1,
+    "runwayml/stable-diffusion-v1-5-midjourney-v6": 1,
+    "stabilityai/stable-diffusion-xl-base-1.0": 1,
+    "unknown": 14
+  },
+  "by_label": {
+    "0": 1000,
+    "1": 1057
+  },
+  "by_media_type": {
+    "real": 1000,
+    "semisynthetic": 999,
+    "synthetic": 58
+  },
+  "manifest_sha256": "42dc2486f22168b3289ecd14896c6ceec137905fff5679df616cf77d84aff3d9",
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/proof_cached_images_manifest.parquet",
+  "rows": 2057,
+  "status": "pass"
+}

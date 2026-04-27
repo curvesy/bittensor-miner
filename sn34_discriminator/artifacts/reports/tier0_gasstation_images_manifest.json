@@ -1,0 +1,30 @@
+{
+  "by_gasstation_week": {
+    "2026W17": 58
+  },
+  "by_generator_model": {
+    "DeepFloyd/IF": 1,
+    "Flux.2": 33,
+    "Lykon/dreamshaper-8-inpainting": 1,
+    "SG161222/RealVisXL_V4.0": 1,
+    "THUDM/CogView4-6B": 1,
+    "black-forest-labs/FLUX.1-dev": 1,
+    "cagliostrolab/animagine-xl-3.1": 1,
+    "deepseek-ai/Janus-Pro-7B": 1,
+    "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 1,
+    "prompthero/openjourney-v4": 1,
+    "runwayml/stable-diffusion-v1-5-midjourney-v6": 1,
+    "stabilityai/stable-diffusion-xl-base-1.0": 1,
+    "unknown": 14
+  },
+  "by_label": {
+    "1": 58
+  },
+  "by_media_type": {
+    "synthetic": 58
+  },
+  "manifest_sha256": "1a9f7c5c80afdf3ad248efdc5b14f2c331203898ab2f0d2e2c4b05e151b12206",
+  "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/tier0_gasstation_images_manifest.parquet",
+  "rows": 58,
+  "status": "pass"
+}

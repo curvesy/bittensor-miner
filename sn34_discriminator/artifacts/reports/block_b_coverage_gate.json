@@ -1,0 +1,71 @@
+{
+  "allowed_use": "data_build_only",
+  "block_push": true,
+  "block_serious_training": true,
+  "by_dataset_top": {
+    "47-plant-species": 100,
+    "Dalle-3-1M": 100,
+    "Midjourneyv5-5K": 1092,
+    "SFHQ-part1": 100,
+    "SFHQ-part2": 100,
+    "SFHQ-part3": 100,
+    "SFHQ-part4": 100,
+    "Synthetic-Dog-Images": 2000,
+    "Synthetic-Images-Fire-Scenario": 600,
+    "afhq": 100,
+    "animal-10": 100,
+    "animal-90": 100,
+    "bananamark-dataset": 137,
+    "birds-525-species": 100,
+    "caltech-256": 100,
+    "celeb-a-hq": 100,
+    "cosyn-400k": 100,
+    "cub-200-2011": 100,
+    "dtd-textures": 100,
+    "eidon-image": 100,
+    "face-swap": 999,
+    "fairface": 100,
+    "fakeclue-fake-chameleon": 100,
+    "fakeclue-fake-doc": 100,
+    "fakeclue-fake-genimage": 100,
+    "fakeclue-fake-satellite": 100,
+    "fakeclue-real-genimage": 100,
+    "flickr30k": 1000,
+    "pica-100k": 186,
+    "synthetic-dataset": 500
+  },
+  "by_media_type": {
+    "real": 4391,
+    "semisynthetic": 1099,
+    "synthetic": 6637
+  },
+  "checks": {
+    "gasstation_weeks": {
+      "actual": 1,
+      "minimum": 2,
+      "pass": false
+    },
+    "pure_synthetic_images": {
+      "actual": 6637,
+      "minimum": 5000,
+      "pass": true
+    },
+    "real_images": {
+      "actual": 4391,
+      "minimum": 5000,
+      "pass": false
+    },
+    "semisynthetic_or_hard_images": {
+      "actual": 1099,
+      "minimum": 1000,
+      "pass": true
+    },
+    "synthetic_generator_families": {
+      "actual": 39,
+      "minimum": 5,
+      "pass": true
+    }
+  },
+  "rows": 12127,
+  "status": "fail"
+}

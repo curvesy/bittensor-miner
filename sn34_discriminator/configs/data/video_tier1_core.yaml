@@ -1,0 +1,9 @@
+name: video_tier1_core
+modality: video
+tier: 1
+description: Placeholder for video phase after image pipeline is stable.
+sources:
+  from_gasbench_configs: true
+output:
+  manifest: artifacts/manifests/video_tier1_core.parquet
+

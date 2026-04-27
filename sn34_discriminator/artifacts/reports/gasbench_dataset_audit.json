@@ -1,0 +1,19 @@
+{
+  "by_media_type": {
+    "real": 200,
+    "semisynthetic": 23,
+    "synthetic": 174
+  },
+  "by_modality": {
+    "audio": 106,
+    "image": 153,
+    "video": 138
+  },
+  "by_vertical": {
+    "general": 335,
+    "human": 62
+  },
+  "parquet": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/gasbench_dataset_audit.parquet",
+  "rows": 397,
+  "status": "pass"
+}

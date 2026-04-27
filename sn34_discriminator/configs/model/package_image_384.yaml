@@ -1,0 +1,7 @@
+name: package_image_384
+modality: image
+image_size: 384
+num_classes: 2
+dtype: bfloat16
+weights_file: model.safetensors
+
