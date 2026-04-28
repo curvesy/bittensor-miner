@@ -37,6 +37,17 @@ python3 -m sn34disc.packaging.check_logit_parity \
   --tolerance 5e-3 \
   --report "${REPORT_DIR}/${PACKAGE_NAME}_parity_bf16.json"
 
+if [[ -n "${TRAIN_PACKAGE_PARITY_MANIFEST:-}" && -n "${TRAIN_PACKAGE_PARITY_MODEL_RUN_DIR:-}" ]]; then
+  python3 -m sn34disc.packaging.validate_train_package_parity \
+    --manifest "${TRAIN_PACKAGE_PARITY_MANIFEST}" \
+    --package-dir "${PACKAGE_DIR}" \
+    --model-run-dir "${TRAIN_PACKAGE_PARITY_MODEL_RUN_DIR}" \
+    --report "${REPORT_DIR}/${PACKAGE_NAME}_train_package_parity.json" \
+    --split "${TRAIN_PACKAGE_PARITY_SPLIT:-val}" \
+    --num-images "${TRAIN_PACKAGE_PARITY_NUM_IMAGES:-32}" \
+    --dtypes fp32 bf16
+fi
+
 python3 -m sn34disc.packaging.zip_package \
   "${PACKAGE_DIR}" \
   "${ZIP_PATH}" \

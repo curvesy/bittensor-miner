@@ -1,7 +1,7 @@
 {
   "calibration_id": null,
   "checkpoint_id": null,
-  "created_at_unix": 1777253076,
+  "created_at_unix": 1777338002,
   "debug_benchmark_id": null,
   "full_benchmark_id": null,
   "gasstation_benchmark_id": null,
@@ -19,7 +19,15 @@
     "status": "pass"
   },
   "logit_parity_status": {
-    "status": "missing"
+    "batch_size": 4,
+    "candidate_package": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+    "dtype": "fp32",
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "prediction_agreement": 1.0,
+    "reference_package": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+    "status": "pass",
+    "tolerance": 0.0001
   },
   "modality": "image",
   "model_config_sha256": "89e65799eefc9de262caa0850771649e490ba2d6fd3d077c997e058cd26639e4",
@@ -27,16 +35,19 @@
   "model_py_sha256": "b2e114ef9f79d120603d28481360e1dd050f1ccf3a0e3b43dcdc884c07e8040a",
   "offline_test_status": {
     "batch_sizes": [
-      1
+      1,
+      2,
+      4,
+      8
     ],
     "dtypes": [
       "fp32",
       "bf16"
     ],
     "golden_report": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/golden_logits.json",
-    "golden_status": "updated",
+    "golden_status": "pass",
     "gpu_available": false,
-    "load_ms": 7201.582405999943,
+    "load_ms": 4877.739415000178,
     "network_blocked": true,
     "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
     "results": [
@@ -44,7 +55,7 @@
         "batch_size": 1,
         "device": "cpu",
         "dtype": "torch.float32",
-        "elapsed_ms": 298.15181199955987,
+        "elapsed_ms": 213.87805900030799,
         "finite": true,
         "logits_signature": [
           0.77023482,
@@ -58,10 +69,83 @@
         "test_dtype": "fp32"
       },
       {
+        "batch_size": 2,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 479.41893299957883,
+        "finite": true,
+        "logits_signature": [
+          0.7702347,
+          0.51457697,
+          0.80536723,
+          0.55824828
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          2,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 4,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 939.5773739997821,
+        "finite": true,
+        "logits_signature": [
+          0.7702347,
+          0.51457697,
+          0.80536723,
+          0.55824828,
+          0.81894267,
+          0.63770467,
+          0.81980836,
+          0.59483892
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          4,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
+        "batch_size": 8,
+        "device": "cpu",
+        "dtype": "torch.float32",
+        "elapsed_ms": 1932.1003260001817,
+        "finite": true,
+        "logits_signature": [
+          0.7702347,
+          0.51457697,
+          0.80536723,
+          0.55824828,
+          0.81894267,
+          0.63770467,
+          0.81980836,
+          0.59483892,
+          0.78088915,
+          0.59017569,
+          0.76232314,
+          0.52588153,
+          0.75071537,
+          0.55321914,
+          0.78521991,
+          0.55220741
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          8,
+          2
+        ],
+        "test_dtype": "fp32"
+      },
+      {
         "batch_size": 1,
         "device": "cpu",
         "dtype": "torch.bfloat16",
-        "elapsed_ms": 1320.9471890004352,
+        "elapsed_ms": 1202.7907350002351,
         "finite": true,
         "logits_signature": [
           0.7734375,
@@ -70,6 +154,79 @@
         "max_repeat_diff": 0.0,
         "shape": [
           1,
+          2
+        ],
+        "test_dtype": "bf16"
+      },
+      {
+        "batch_size": 2,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 2143.8049219996174,
+        "finite": true,
+        "logits_signature": [
+          0.7734375,
+          0.51171875,
+          0.8046875,
+          0.546875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          2,
+          2
+        ],
+        "test_dtype": "bf16"
+      },
+      {
+        "batch_size": 4,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 4089.0762620001624,
+        "finite": true,
+        "logits_signature": [
+          0.7734375,
+          0.51171875,
+          0.8046875,
+          0.546875,
+          0.8203125,
+          0.6328125,
+          0.8203125,
+          0.5859375
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          4,
+          2
+        ],
+        "test_dtype": "bf16"
+      },
+      {
+        "batch_size": 8,
+        "device": "cpu",
+        "dtype": "torch.bfloat16",
+        "elapsed_ms": 8277.588425000431,
+        "finite": true,
+        "logits_signature": [
+          0.7734375,
+          0.51171875,
+          0.8046875,
+          0.546875,
+          0.8203125,
+          0.6328125,
+          0.8203125,
+          0.5859375,
+          0.78515625,
+          0.58203125,
+          0.76171875,
+          0.51953125,
+          0.75390625,
+          0.55078125,
+          0.78125,
+          0.54296875
+        ],
+        "max_repeat_diff": 0.0,
+        "shape": [
+          8,
           2
         ],
         "test_dtype": "bf16"
@@ -86,13 +243,13 @@
   "slot_role": null,
   "small_benchmark_id": null,
   "training_run_id": null,
-  "uncompressed_size_bytes": 342684006,
+  "uncompressed_size_bytes": 342686309,
   "validation_report": null,
   "vertical": "general",
   "weights_sha256": {
     "backbone.safetensors": "9a21ac3df0c63839d62612dda6f454d816c25611cc7a52966ed5a5a94921dc8b",
     "head.safetensors": "e3c9310676a39a9060925302f5fef2965c692b39ff4c476fd30b17f98d651a7b"
   },
-  "zip_path": "sn34_discriminator/artifacts/packages/image_detector_dinov3_b_frozen_probe.zip",
+  "zip_path": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/packages/image_detector_dinov3_b_frozen_probe.zip",
   "zip_size_bytes": 318232118
 }

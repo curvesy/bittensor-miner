@@ -1,0 +1,202 @@
+{
+  "batch_sizes": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "dtypes": [
+    "fp32",
+    "bf16"
+  ],
+  "golden_report": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/golden_logits.json",
+  "golden_status": "pass",
+  "gpu_available": false,
+  "load_ms": 4877.739415000178,
+  "network_blocked": true,
+  "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "results": [
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 213.87805900030799,
+      "finite": true,
+      "logits_signature": [
+        0.77023482,
+        0.51457685
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 2,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 479.41893299957883,
+      "finite": true,
+      "logits_signature": [
+        0.7702347,
+        0.51457697,
+        0.80536723,
+        0.55824828
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        2,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 4,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 939.5773739997821,
+      "finite": true,
+      "logits_signature": [
+        0.7702347,
+        0.51457697,
+        0.80536723,
+        0.55824828,
+        0.81894267,
+        0.63770467,
+        0.81980836,
+        0.59483892
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        4,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 8,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 1932.1003260001817,
+      "finite": true,
+      "logits_signature": [
+        0.7702347,
+        0.51457697,
+        0.80536723,
+        0.55824828,
+        0.81894267,
+        0.63770467,
+        0.81980836,
+        0.59483892,
+        0.78088915,
+        0.59017569,
+        0.76232314,
+        0.52588153,
+        0.75071537,
+        0.55321914,
+        0.78521991,
+        0.55220741
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        8,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "elapsed_ms": 1202.7907350002351,
+      "finite": true,
+      "logits_signature": [
+        0.7734375,
+        0.51171875
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 2,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "elapsed_ms": 2143.8049219996174,
+      "finite": true,
+      "logits_signature": [
+        0.7734375,
+        0.51171875,
+        0.8046875,
+        0.546875
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        2,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 4,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "elapsed_ms": 4089.0762620001624,
+      "finite": true,
+      "logits_signature": [
+        0.7734375,
+        0.51171875,
+        0.8046875,
+        0.546875,
+        0.8203125,
+        0.6328125,
+        0.8203125,
+        0.5859375
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        4,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 8,
+      "device": "cpu",
+      "dtype": "torch.bfloat16",
+      "elapsed_ms": 8277.588425000431,
+      "finite": true,
+      "logits_signature": [
+        0.7734375,
+        0.51171875,
+        0.8046875,
+        0.546875,
+        0.8203125,
+        0.6328125,
+        0.8203125,
+        0.5859375,
+        0.78515625,
+        0.58203125,
+        0.76171875,
+        0.51953125,
+        0.75390625,
+        0.55078125,
+        0.78125,
+        0.54296875
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        8,
+        2
+      ],
+      "test_dtype": "bf16"
+    }
+  ],
+  "status": "pass",
+  "weights_path": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe/head.safetensors"
+}

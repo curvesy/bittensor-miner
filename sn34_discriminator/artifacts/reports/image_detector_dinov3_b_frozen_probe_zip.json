@@ -9,7 +9,7 @@
   ],
   "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
   "status": "pass",
-  "zip_path": "sn34_discriminator/artifacts/packages/image_detector_dinov3_b_frozen_probe.zip",
+  "zip_path": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/packages/image_detector_dinov3_b_frozen_probe.zip",
   "zip_sha256": "db418a63a07bc5fa2b10c93847c4a47046c88ff0c932e6a1305df1d772558a4f",
   "zip_size_bytes": 318232118
 }

@@ -1,0 +1,11 @@
+{
+  "batch_size": 4,
+  "candidate_package": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "dtype": "fp32",
+  "max_abs_diff": 0.0,
+  "mean_abs_diff": 0.0,
+  "prediction_agreement": 1.0,
+  "reference_package": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "status": "pass",
+  "tolerance": 0.0001
+}
