@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .common import read_table, write_json, write_parquet
+from .common import manifest_hash, read_table, write_json, write_parquet
 from .dedupe_images import detect_split_leakage
 
 
@@ -69,10 +69,20 @@ def main() -> int:
     leaks = split_leakage_report(split_df)
     status = "pass" if all(item["status"] == "pass" for item in leaks) else "fail"
     write_parquet(split_df, args.output)
+    bad_size_rows = None
+    max_pixel_count = None
+    if "pixel_count" in split_df.columns:
+        bad_size_rows = int((split_df["pixel_count"].isna() | (split_df["pixel_count"] > 50_000_000)).sum())
+        max_pixel_count = int(split_df["pixel_count"].max()) if len(split_df) else 0
     summary = {
         "status": status,
+        "input_manifest": str(args.manifest),
+        "input_manifest_sha256": manifest_hash(args.manifest),
         "rows": int(len(split_df)),
         "output": str(args.output),
+        "output_manifest_sha256": manifest_hash(args.output),
+        "bad_size_rows_over_50mp_or_missing": bad_size_rows,
+        "max_pixel_count": max_pixel_count,
         "by_split_label": {
             f"{split}:{label}": int(count)
             for (split, label), count in split_df.groupby(["split", "label"]).size().to_dict().items()

@@ -14,7 +14,7 @@ from PIL import Image
 from safetensors.torch import save_file
 from torch.utils.data import DataLoader, Dataset
 
-from sn34disc.data.common import write_json, write_parquet
+from sn34disc.data.common import manifest_hash, write_json, write_parquet
 from sn34disc.evaluation.metrics import compute_binary_metrics
 from sn34disc.models.dinov3_binary import Dinov3BinaryClassifier, build_processor, inspect_backbone
 from sn34disc.training.losses import ce_plus_brier_loss
@@ -155,6 +155,11 @@ def train(
 ) -> dict[str, Any]:
     set_seed(seed)
     df = pd.read_parquet(manifest_path)
+    bad_size_rows = None
+    max_pixel_count = None
+    if "pixel_count" in df.columns:
+        bad_size_rows = int((df["pixel_count"].isna() | (df["pixel_count"] > 50_000_000)).sum())
+        max_pixel_count = int(df["pixel_count"].max()) if len(df) else 0
     train_df = df[df["split"] == "train"].copy()
     val_df = df[df["split"] == "val"].copy()
     cal_df = df[df["split"] == "calibration"].copy()
@@ -180,6 +185,7 @@ def train(
         output_dir,
         {
             "manifest_path": str(manifest_path),
+            "manifest_sha256": manifest_hash(manifest_path),
             "model_name": model_name,
             "epochs": epochs,
             "batch_size": batch_size,
@@ -232,6 +238,10 @@ def train(
 
     report = {
         "status": "pass",
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": manifest_hash(manifest_path),
+        "bad_size_rows_over_50mp_or_missing": bad_size_rows,
+        "max_pixel_count": max_pixel_count,
         "model_name": model_name,
         "device": str(device),
         "backbone_hidden_size": spec.hidden_size,
