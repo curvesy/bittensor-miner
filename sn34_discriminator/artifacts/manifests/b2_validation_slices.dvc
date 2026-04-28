@@ -1,0 +1,6 @@
+outs:
+- md5: b1fdbafd40e4b750ffed9c35bff68328.dir
+  size: 640850
+  nfiles: 7
+  hash: md5
+  path: b2_validation_slices

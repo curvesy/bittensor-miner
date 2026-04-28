@@ -1,0 +1,112 @@
+{
+  "drop_reasons": {
+    "decompression_bomb_warning": 1,
+    "pixel_count_over_limit": 5,
+    "unreadable_image:UnidentifiedImageError": 1
+  },
+  "dropped_rows": 7,
+  "dropped_samples": [
+    {
+      "dataset": "Aslan-mingye-OCR-Quality",
+      "gasstation_week": null,
+      "generator_family": null,
+      "height": 9799,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Aslan-mingye-OCR-Quality/samples/img_000047.png",
+      "media_type": "real",
+      "pixel_count": 69631694,
+      "sample_id": "Aslan-mingye-OCR-Quality:img_000047",
+      "size_filter_reason": "pixel_count_over_limit",
+      "width": 7106
+    },
+    {
+      "dataset": "Aslan-mingye-OCR-Quality",
+      "gasstation_week": null,
+      "generator_family": null,
+      "height": null,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Aslan-mingye-OCR-Quality/samples/img_000127.png",
+      "media_type": "real",
+      "pixel_count": null,
+      "sample_id": "Aslan-mingye-OCR-Quality:img_000127",
+      "size_filter_reason": "decompression_bomb_warning",
+      "width": null
+    },
+    {
+      "dataset": "Aslan-mingye-OCR-Quality",
+      "gasstation_week": null,
+      "generator_family": null,
+      "height": 7030,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Aslan-mingye-OCR-Quality/samples/img_000136.png",
+      "media_type": "real",
+      "pixel_count": 64886900,
+      "sample_id": "Aslan-mingye-OCR-Quality:img_000136",
+      "size_filter_reason": "pixel_count_over_limit",
+      "width": 9230
+    },
+    {
+      "dataset": "Aslan-mingye-OCR-Quality",
+      "gasstation_week": null,
+      "generator_family": null,
+      "height": 10000,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Aslan-mingye-OCR-Quality/samples/img_000210.png",
+      "media_type": "real",
+      "pixel_count": 68090000,
+      "sample_id": "Aslan-mingye-OCR-Quality:img_000210",
+      "size_filter_reason": "pixel_count_over_limit",
+      "width": 6809
+    },
+    {
+      "dataset": "Aslan-mingye-OCR-Quality",
+      "gasstation_week": null,
+      "generator_family": null,
+      "height": 10000,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Aslan-mingye-OCR-Quality/samples/img_000366.png",
+      "media_type": "real",
+      "pixel_count": 68090000,
+      "sample_id": "Aslan-mingye-OCR-Quality:img_000366",
+      "size_filter_reason": "pixel_count_over_limit",
+      "width": 6809
+    },
+    {
+      "dataset": "Aslan-mingye-OCR-Quality",
+      "gasstation_week": null,
+      "generator_family": null,
+      "height": 10000,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Aslan-mingye-OCR-Quality/samples/img_000657.png",
+      "media_type": "real",
+      "pixel_count": 69340000,
+      "sample_id": "Aslan-mingye-OCR-Quality:img_000657",
+      "size_filter_reason": "pixel_count_over_limit",
+      "width": 6934
+    },
+    {
+      "dataset": "Midjourneyv5-5K",
+      "gasstation_week": null,
+      "generator_family": "Midjourneyv5-5K",
+      "height": null,
+      "local_path": "sn34_discriminator/.local_data/sn34/gasbench_cache/datasets/Midjourneyv5-5K/samples/img_001355.webp",
+      "media_type": "synthetic",
+      "pixel_count": null,
+      "sample_id": "Midjourneyv5-5K:img_001355",
+      "size_filter_reason": "unreadable_image:UnidentifiedImageError",
+      "width": null
+    }
+  ],
+  "input_manifest": "sn34_discriminator/artifacts/manifests/block_b2_cached_images_manifest_strict_deduped.parquet",
+  "input_manifest_sha256": "bf94725a42ff423e7d0443a6f1bd3304c49f2dd01905de36c61be790a62d19a6",
+  "input_rows": 31261,
+  "kept_rows": 31254,
+  "max_pixels": 50000000,
+  "missing_size_after_filter": 0,
+  "output_manifest": "sn34_discriminator/artifacts/manifests/block_b2_cached_images_manifest_strict_deduped_size_safe.parquet",
+  "output_manifest_sha256": "559dbb4bfd04497674afa0b55e80e2cfed3df754c8158c04a3f1a6dc240e3369",
+  "over_limit_after_filter": 0,
+  "status": "pass",
+  "top_dropped_datasets": {
+    "Aslan-mingye-OCR-Quality": 6,
+    "Midjourneyv5-5K": 1
+  },
+  "top_dropped_media_types": {
+    "real": 6,
+    "synthetic": 1
+  }
+}

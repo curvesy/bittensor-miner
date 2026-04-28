@@ -1,2 +1,154 @@
-dataset,modality,media_type,source_repo,license,gated,status,notes
-
+dataset_id,hf_path,modality,vertical,media_type,expected_rows,actual_rows,status,failure_reason,failure_detail,checked_at,resolved,notes
+140k-real-fake-faces-fake,34data/140k-real-fake-faces-fake,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+140k-real-fake-faces-real,34data/140k-real-fake-faces-real,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+47-plant-species,34data/47-plant-species,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+60k-car,34data/60k-car,image,general,real,55000,1496,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+AgeDB,34data/AgeDB,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+Aslan-mingye-OCR-Quality,34data/Aslan-mingye-OCR-Quality,image,general,real,55000,698,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+AttGAN,34data/AttGAN,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+CACD,34data/CACD,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+Dalle-3-1M,bitmind/Dalle-3-1M,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+FDDB_Dataset,34data/FDDB_Dataset,image,general,real,55000,1628,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+FLUXSynID,34data/FLUXSynID,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+FaceDisguiseDatabase,34data/FaceDisguiseDatabase,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+FaceDisguiseDatabase-image,34data/FaceDisguiseDatabase-image,image,general,real,55000,1998,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+FantasyID-fake,34data/FantasyID-fake,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+FantasyID-real,34data/FantasyID-real,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+M6Doc_test,34data/M6Doc_test,image,general,real,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+MAPIR-Faces,34data/MAPIR-Faces,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+MMD_GAN_CelebA,34data/MMD_GAN_CelebA,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+MMMG,MMMGBench/MMMG,image,general,real,55000,98,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+MSG_STYLE_GAN,34data/MSG_STYLE_GAN,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+Mandrillus-Face,34data/Mandrillus-Face,image,general,real,55000,1990,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+Midjourneyv5-5K,34data/Midjourneyv5-5K,image,general,synthetic,55000,1090,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+OpenScene,OpenDriveLab/OpenScene,image,general,real,55000,96,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SDv15R-dpmsolver-25-15K-part0,34data/SDv15R-dpmsolver-25-15K-part0,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+SDv15R-dpmsolver-25-15K-part1,34data/SDv15R-dpmsolver-25-15K-part1,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+SDv15R-dpmsolver-25-15K-part3,34data/SDv15R-dpmsolver-25-15K-part3,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+SFHQ-part1,bitmind/SyntheticFacesHQ,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part1,bitmind/SyntheticFacesHQ,image,human,synthetic,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part2,bitmind/SyntheticFacesHQ,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part2,bitmind/SyntheticFacesHQ,image,human,synthetic,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part3,bitmind/SyntheticFacesHQ,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part3,bitmind/SyntheticFacesHQ,image,human,synthetic,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part4,bitmind/SyntheticFacesHQ,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SFHQ-part4,bitmind/SyntheticFacesHQ,image,human,synthetic,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+STARGAN,34data/STARGAN,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+STGAN_CelebA,34data/STGAN_CelebA,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+STYLEGAN,34data/STYLEGAN,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+Shooter-real,34data/Shooter-real,image,general,real,55000,397,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+SmartDoc-QA,34data/SmartDoc-QA,image,general,real,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+SoloFace,34data/SoloFace,image,general,real,55000,1713,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+StyleGAN3_1024x1024_images,34data/StyleGAN3_1024x1024_images,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+Synthetic-Dog-Images,34data/Synthetic-Dog-Images,image,general,synthetic,55000,2000,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+Synthetic-Images-Fire-Scenario,34data/Synthetic-Images-Fire-Scenario,image,general,synthetic,55000,600,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+UTKFace,34data/UTKFace,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+WarpDoc_merged,34data/WarpDoc_merged,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+affectnet,34data/affectnet,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+afhq,bitmind/AFHQ,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+animal-10,34data/animal-10,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+animal-90,34data/animal-90,image,general,real,55000,98,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+animalweb,34data/animalweb,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+aura-imagegen,bitmind/bm-aura-imagegen,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+bananamark-dataset,Rapidata/bananamark-dataset,image,general,synthetic,55000,137,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+bdd100k-weather-classification,34data/bdd100k-weather-classification,image,general,real,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+birds-525-species,34data/birds-525-species,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+caltech-101,bitmind/caltech-101,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+caltech-256,bitmind/caltech-256,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+celeb-a-hq,bitmind/celeb-a-hq,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+celeb-a-hq,bitmind/celeb-a-hq,image,human,real,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+cg-fake-id,34data/cg-fake-id,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+cosyn-400k,allenai/CoSyn-400K,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+cub-200-2011,34data/cub-200-2011,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+digi2real,34data/digi2real,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+dtd-textures,bitmind/dtd,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+eidon-image,bitmind/bm-eidon-image,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+face-swap,bitmind/face-swap,image,general,semisynthetic,55000,998,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+face-swap,bitmind/face-swap,image,human,semisynthetic,25000,998,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fairface,HuggingFaceM4/FairFace,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fairface,HuggingFaceM4/FairFace,image,human,real,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fake-animals-images,34data/fake-animals-images,image,general,synthetic,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+fake_sdxl_12k-part-1,34data/fake_sdxl_12k-part-1,image,general,synthetic,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+fake_sdxl_12k-part-2,34data/fake_sdxl_12k-part-2,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+fake_sdxl_12k-part-3,34data/fake_sdxl_12k-part-3,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+fake_sdxl_12k-part-4,34data/fake_sdxl_12k-part-4,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+fakeclue-fake-chameleon,bitmind/FakeClue,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-fake-doc,bitmind/FakeClue,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-fake-ffpp,bitmind/FakeClue,image,general,synthetic,55000,88,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-fake-ffpp,bitmind/FakeClue,image,human,synthetic,25000,88,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-fake-genimage,bitmind/FakeClue,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-fake-satellite,bitmind/FakeClue,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-real-doc,bitmind/FakeClue,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-real-ffpp,bitmind/FakeClue,image,general,real,55000,89,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-real-ffpp,bitmind/FakeClue,image,human,real,25000,89,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-real-genimage,bitmind/FakeClue,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fakeclue-real-satellite,bitmind/FakeClue,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fashionpedia,detection-datasets/fashionpedia,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+ffhq-256,bitmind/ffhq-256,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+ffhq-256,bitmind/ffhq-256,image,human,real,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+flickr30k,nlphuji/flickr30k,image,general,real,55000,1000,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+food101,ethz/food101,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+foodseg103,EduardoPacheco/FoodSeg103,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+fruits-vegetables,34data/fruits-vegetables,image,general,real,55000,96,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+gasstation-generated-images,gasstation/gs-images-v3,image,general,synthetic,55000,9084,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+genimage-midjourney,bitmind/GenImage_MidJourney,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+human-action-recognition-har-dataset,Bingsu/Human_Action_Recognition,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r1,34data/human-faces-dataset-r1,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r2,34data/human-faces-dataset-r2,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r3,34data/human-faces-dataset-r3,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r4,34data/human-faces-dataset-r4,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r5,34data/human-faces-dataset-r5,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r6,34data/human-faces-dataset-r6,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r7,34data/human-faces-dataset-r7,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r8,34data/human-faces-dataset-r8,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+human-faces-dataset-r9,34data/human-faces-dataset-r9,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+ideogram-27k,bitmind/ideogram-27k,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+idnet-2025,cactuslab/IDNet-2025,image,general,synthetic,55000,85,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+idoc-mugshots,bitmind/idoc-mugshots-images,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+idoc-mugshots,bitmind/idoc-mugshots-images,image,human,real,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+image_patches_raw,34data/image_patches_raw,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+imagine-grok,bitmind/bm-imagine,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+imdb-crop,34data/imdb-crop,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+imdb-crop,34data/imdb-crop,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+journeydb,bitmind/JourneyDB,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+klingai-images,bitmind/klingai-images,image,general,synthetic,55000,90,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+labelme-12-50k,34data/labelme-12-50k,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+large-receipt-image-dataset-SRD,34data/large-receipt-image-dataset-SRD,image,general,real,55000,197,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+leonardo-stablecog,bitmind/Deepfake-leonardo-stablecog,image,general,synthetic,55000,99,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+lfw,bitmind/lfw,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+lfw,bitmind/lfw,image,human,real,25000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+medvision,YongchengYAO/MedVision,image,general,real,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+megalith-10m,drawthingsai/megalith-10m,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+mmmu,MMMU/MMMU,image,general,real,55000,5,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+ms-coco-unique,bitmind/MS-COCO-unique-256,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+nano-banana-150k,bitmind/Nano-banana-150k,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+nano-receipts,34data/nano-receipts,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+nepali-cultural-dress-dataset,34data/nepali-cultural-dress-dataset,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+nepali-currency-dataset,34data/nepali-currency-dataset,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+nepali-ethnic-groups-Face-emotions,34data/nepali-ethnic-groups-Face-emotions,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+nepali-food-images,34data/nepali-food-images,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+open-image-v7,bitmind/open-image-v7-256,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+openfake-fake,ComplexDataLab/OpenFake,image,general,synthetic,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+openfake-real,ComplexDataLab/OpenFake,image,general,real,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+or-real-id,34data/or-real-id,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+oxford-flower-102,dpdl-benchmark/oxford_flowers102,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+pica-100k,Andrew613/PICA-100K,image,general,synthetic,55000,185,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+ptd-synthetic,34data/ptd-synthetic,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+pubmedvision,FreedomIntelligence/PubMedVision,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+receipts-i2i,34data/receipts-i2i,image,general,semisynthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+retrievatar,CausalLM/Retrievatar,image,general,real,55000,99,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+scface_dataset,34data/scface_dataset,image,human,real,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+sea-animals-image,34data/sea-animals-image,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+stable-imagenet1k-flat,34data/stable-imagenet1k-flat,image,general,synthetic,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+stylegan3_T_FFHQU_processed,34data/stylegan3_T_FFHQU_processed,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+synthetic-dataset,34data/synthetic-dataset,image,general,synthetic,55000,500,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+synthetic_cards,34data/synthetic_cards,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+synthetic_data_0.1,34data/synthetic_data_0.1,image,general,synthetic,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+syntheticdata_0.15,34data/syntheticdata_0.15,image,general,synthetic,55000,0,fail,zero_rows_after_filtering_or_manifest_build,Dataset exists in cache but produced zero rows in the selected manifest.,2026-04-28T16:56:49.563314+00:00,no,cached
+taming_transformer_VQGAN,34data/taming_transformer_VQGAN,image,human,synthetic,25000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+text-to-image-2m,jackyhate/text-to-image-2M,image,general,synthetic,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached
+uagd,34data/uagd,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+v14-Images-vivid,34data/v14-Images-vivid,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+v14-vil100-jpeg,34data/v14-vil100-jpeg,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+v14-vil100-png,34data/v14-vil100-png,image,general,real,55000,0,fail,not_cached_or_not_downloaded,Dataset is expected by config/audit but is absent from local cache.,2026-04-28T16:56:49.563314+00:00,no,
+wikiart,huggan/wikiart,image,general,real,55000,100,pass,,,2026-04-28T16:56:49.563314+00:00,yes,cached

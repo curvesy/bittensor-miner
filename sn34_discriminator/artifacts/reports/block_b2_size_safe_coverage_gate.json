@@ -1,0 +1,71 @@
+{
+  "allowed_use": "candidate_training",
+  "block_push": false,
+  "block_serious_training": false,
+  "by_dataset_top": {
+    "47-plant-species": 100,
+    "60k-car": 1496,
+    "Aslan-mingye-OCR-Quality": 698,
+    "Dalle-3-1M": 100,
+    "FDDB_Dataset": 1628,
+    "FaceDisguiseDatabase-image": 1998,
+    "Mandrillus-Face": 1990,
+    "Midjourneyv5-5K": 1090,
+    "SFHQ-part1": 100,
+    "SFHQ-part2": 100,
+    "SFHQ-part4": 100,
+    "Shooter-real": 397,
+    "SoloFace": 1713,
+    "Synthetic-Dog-Images": 2000,
+    "Synthetic-Images-Fire-Scenario": 600,
+    "afhq": 100,
+    "aura-imagegen": 100,
+    "bananamark-dataset": 137,
+    "celeb-a-hq": 100,
+    "cosyn-400k": 100,
+    "cub-200-2011": 100,
+    "face-swap": 998,
+    "fakeclue-fake-doc": 100,
+    "flickr30k": 1000,
+    "gasstation-generated-images": 9084,
+    "large-receipt-image-dataset-SRD": 197,
+    "oxford-flower-102": 100,
+    "pica-100k": 185,
+    "synthetic-dataset": 500,
+    "text-to-image-2m": 100
+  },
+  "by_media_type": {
+    "real": 14498,
+    "semisynthetic": 1098,
+    "synthetic": 15658
+  },
+  "checks": {
+    "gasstation_weeks": {
+      "actual": 2,
+      "minimum": 2,
+      "pass": true
+    },
+    "pure_synthetic_images": {
+      "actual": 15658,
+      "minimum": 5000,
+      "pass": true
+    },
+    "real_images": {
+      "actual": 14498,
+      "minimum": 5000,
+      "pass": true
+    },
+    "semisynthetic_or_hard_images": {
+      "actual": 1098,
+      "minimum": 1000,
+      "pass": true
+    },
+    "synthetic_generator_families": {
+      "actual": 43,
+      "minimum": 5,
+      "pass": true
+    }
+  },
+  "rows": 31254,
+  "status": "pass"
+}

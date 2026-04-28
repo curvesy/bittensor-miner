@@ -180,18 +180,26 @@ Input resolution starts at `288`.
 Cheaper baseline may use `224` or `256`.
 High-resolution expert tests `384` before `448`.
 Use dimensions divisible by patch size `16`.
+Do not use `488` for ViT/16; use clean multiples such as `288`, `384`, `448`, or later `512`.
+Resolution is not selected by training GPU size.
+Resolution is selected by calibrated SN34, Brier/ECE, train-package parity, and GASBench batched inference.
+Every accepted inference resolution has its own calibrator.
+Changing resolution invalidates prior train-package parity and calibration.
 
 ## DINOv3 Feature Design
 Use CLS token.
 Use register tokens if present.
 Use mean patch token pooling.
 Use token-ranked patch pooling.
+Use patch-aware pooling as a first-class branch because DINOv3 cross-generator evidence shows authenticity cues are distributed in patch tokens.
 Concatenate selected representations.
 Feed into binary MLP head.
 Keep the head small.
 Use dropout only during training.
 Remove or disable dropout during eval.
 Compare CLS-only, CLS plus mean patch, and MAC head.
+Compare MAC against MIL top-k before locking the final C.2 head.
+MIL top-k applies a shared patch classifier, ranks patches by synthetic evidence, averages the top `max(8, ceil(0.1 * N_patches))`, and fuses patch evidence with global logits.
 Keep the simplest head that wins validation SN34.
 
 ## Token Ranking
@@ -251,6 +259,10 @@ Start `lambda_brier=0.25`.
 Test `lambda_brier=0.5`.
 Do not exceed `1.0` until validated.
 Optionally add focal loss if easy examples dominate.
+When using focal loss, sweep gamma `1.0`, `1.5`, and `2.0` instead of hardcoding `2.0`.
+Use focal alpha `0.5` as the first 2026-style trial.
+Select focal gamma by calibrated SN34, not AUC or accuracy.
+Optional pairwise AUC/ranking loss must be auxiliary only and capped at `auc_weight <= 0.05`.
 Track CE and Brier separately.
 Select checkpoints by SN34.
 Do not select by accuracy only.
@@ -274,6 +286,9 @@ Save calibration parameters in safetensors or model config.
 Embed calibration in package forward path.
 Reject calibrator if SN34 worsens.
 Reject calibrator if it increases overconfidence on hard false positives or false negatives.
+Calibration is per `(resolution, head_mode, tuning_mode)`.
+A calibrator fitted for one resolution or head is invalid after resolution/head/tuning changes.
+Fold calibrator into a linear head with `W_new = W / T` and `b_new = (b + bias_calib) / T` when mathematically compatible.
 
 ## Distortion Curriculum
 Day-0 verification must grep `gasbench/src/gasbench/` for explicit augmentation constants.
@@ -300,6 +315,22 @@ Use moderate downscale `0.45-0.85`.
 Use heavy downscale `0.25-0.60`.
 Keep distortions realistic.
 Do not destroy forensic signal early.
+For the next C.2 path, implement L1 clean, L2 mild, L3 moderate, and L4 heavy using `torchvision.transforms.v2` where available.
+Start with L2 default for training and keep normal calibration clean.
+Accept augmentation only if distorted-slice SN34 improves without clean-slice SN34 regressing by more than `0.03`.
+
+## C.2 Sequential Greedy Search Architecture
+Do not sweep resolution, loss, sampler, head, tuning mode, and SWA jointly.
+Lock one axis at a time by calibrated SN34.
+First lock resolution.
+Then lock loss.
+Then lock augmentation.
+Then lock family-diverse hard sampler.
+Then lock head mode.
+Then lock tuning mode.
+Then test SWA or EMA.
+Every stage records its report under `artifacts/reports/`.
+Every locked candidate records manifest sha256, code hash, locked resolution, head mode, tuning mode, and calibrator mode.
 
 ## Two-Expert Architecture
 Expert A is broad DINOv3 route.

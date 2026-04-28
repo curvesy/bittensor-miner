@@ -1,0 +1,31 @@
+{
+  "cache_dir": "sn34_discriminator/.local_data/sn34/gasbench_cache",
+  "cached_not_indexed_weeks": [],
+  "cached_week_sample_counts": {
+    "2026W15": 9061,
+    "2026W17": 58,
+    "2026W18": 0
+  },
+  "cached_weeks": [
+    "2026W15",
+    "2026W17"
+  ],
+  "checked_at": "2026-04-28T16:49:42.313136+00:00",
+  "empty_cached_week_dirs": [
+    "2026W18"
+  ],
+  "indexed_not_cached_weeks": [],
+  "local_manifest_weeks": [
+    "2026W15",
+    "2026W17"
+  ],
+  "manifest_path": "sn34_discriminator/artifacts/manifests/block_b2_cached_images_manifest_strict_deduped_size_safe.parquet",
+  "needs_more_weeks": true,
+  "recommended_action": "download_more_gasstation_weeks",
+  "skipped_existing_weeks": [
+    "2026W15",
+    "2026W17"
+  ],
+  "status": "pass",
+  "target_weeks": 4
+}

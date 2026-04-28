@@ -1,322 +1,662 @@
-I have now read every doc, every code file listing, and cross-checked against 2026 SOTA. Here is my complete, honest verdict.
+                  
+  ---                                                                           
+  Verdict                                                                       
+                                                                                
+  Yes, apply the update — it's a clear methodological upgrade over the original 
+  C.2. But it's incomplete in 6 places that will burn rented-GPU time if not    
+  fixed before handoff. Don't tell the agent "go execute" until those 6 are
+  stitched in.                                                                  
+                  
+  ---
+  What the update gets right (don't change these)
+                                                                                
+  1. Resolution sweep before training, not after. Cheap, BitMind-specific, gates
+   whether 384/448 is even worth a full retrain. Right call.                    
+  2. Patch-clean multiples of 16 (224/288/384/448/512). 488 was wrong; ViT/16
+  needs grid-aligned sizes. Correct push-back.                                  
+  3. Per-resolution calibration. Logit distribution shifts with token count →
+  temperature/bias must be re-fit per resolution. This is the part most people  
+  skip and then ship a broken Brier.
+  4. Don't hardcode focal γ=2.0. NTIRE-style methods optimize AUC; SN34 has     
+  Brier exponent 1.8, so over-confident logits hurt. γ ∈ {1.0, 1.5, 2.0} sweep, 
+  gate on calibrated SN34. Sound.
+  5. AUC loss only as small auxiliary (≤0.05) and rejectable. Pairwise ranking  
+  doesn't calibrate — agent correctly refuses to make it primary.               
+  6. MAC head before MIL top-k. Simpler before complex; MAC gives most of the
+  lift, MIL is the local-artifact specialist. Correct ordering.                 
+  7. Family-diversity preservation in hard sampler. Just oversampling failures =
+   generator overfit. ScaleDF point is real and exactly the fix.                
+  8. GenD before Effort. Effort (orthogonal SVD) is real but heavier; GenD
+  (LayerNorm-only) is the 0.03%-trainable cheap win. Right priority.            
+  9. High-res training does NOT remove validator inference constraints. The
+  "rented H100 ≠ validator GPU" warning is critical and most people miss it.    
+  10. Reject calibration if SN34 worsens. Already in the project's calibration
+  code. Good they re-stated it.                                                 
+                  
+  ---                                                                           
+  What's missing — fix before agent executes
+                                                                                
+  1. Train↔package parity must re-run per resolution (agent already built the 
+  validator, but C.2 doesn't wire it in)                                        
+                  
+  You already have validate_train_package_parity.py. C.2 must say: any          
+  resolution change triggers re-running this validator, and the run must pass
+  before that resolution moves to GASBench. Otherwise you'll train at 384,      
+  package at 224 default, and the Brier will collapse silently.
 
-***
-
-## Verdict: Yes — this is a **genuinely strong 2026-grade plan**
-
-After reading all 7 docs, the full `sn34_discriminator/` tree, your current baseline stats, and cross-referencing every claim against 2026 research and BitMind's live repo — the plan is **85–90% complete and correct**. Your other agent's verdict was accurate. The block ordering, gate logic, and 2026 technical choices are right. Here is the full deep analysis.
-
-***
-
-## What is definitively correct (do NOT change these)
-
-**1. Block order A.1 → B.2 → C.2 → D → E → F → G → H → I is right.**
-Plumbing before data, data before GPU rental, local pipeline before mainnet. This is the exact order a serious 2026 ML engineer would follow. 
-
-**2. Your four silent-failure gates in A.1 are the most important things in the whole plan.**
-Train-package parity (`A.1.1`), calibrator embedding (`A.1.2`), size-safe manifest (`A.1.3`), determinism (`A.1.4`) — these four together are what separate a miner that *appears* to work from one that *actually* works when pushed. Most miners skip every one of them. 
-
-**3. DINOv3-L as the backbone choice is correct for 2026.**
-Your docs cite the "Rethinking Cross-Generator" DINOv3 paper and the NTIRE 2026 challenge report correctly.  DINOv3-L frozen probe at SN34 `0.817339` with ECE `0.017` and Brier `0.042` is a *real, credible 2026 baseline* — not proof data inflated scores. 
-
-**4. SN34 scoring formula is correct and embedded in your code.**
-`sqrt(MCC_norm^1.2 * Brier_norm^1.8)` — the asymmetric exponents mean calibration is not optional. Your plan treats this correctly throughout. 
-
-**5. Calibration-first architecture is correct.**
-Temperature + bias folded into the linear head before packaging is the right 2026 approach. 
-
-**6. "No rental GPU before Block E passes" is the single most important rule.**
-Your other agent said it, your plan says it, and it is absolutely right. 
-
-**7. Semisynthetic FNR `0.25` being your known weakness is correctly identified.**
-Your failure-bucket report shows face-swap and GAS-Station as the two top failure modes.  That is the right thing to know at this stage.
-
-***
-
-## The 5 tightenings your other agent identified — are they correct?
-
-Yes, all 5 are real improvements. Here is my deeper take on each:
-
-### Tightening 1 — FSDP2 as hard F prerequisite ✅ Correct
-The 2026 PyTorch API for `torch.distributed.fsdp.fully_shard` (FSDP2) is the current standard.  For DINOv3-L full fine-tune on a single A100 80GB you technically do not need it, but for DINOv3-H or two-expert you do, and the rental clock should not start before it is stubbed. Your plan currently says "add if using multi-GPU" — that is too soft. The fix is: add `training/distributed.py` stub now, mark FSDP2 as an F prerequisite. [docs.pytorch](https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html)
-
-### Tightening 2 — GenD (LayerNorm-only) in C.2 ✅ Strongly correct
-GenD (arXiv 2508.06248, published Aug 2025, WACV 2026) trains only LayerNorm parameters — 0.03% of weights — and achieves the best average cross-dataset AUROC on 14 benchmarks from 2019–2025.  It runs on an RTX 3070 in under 1 hour. Your plan currently places it in F.6 as optional. **This is wrong placement.** GenD should be your third C.2 local experiment alongside frozen-probe and MAC head. It is the cheapest 2026 generalization experiment available and it directly addresses your semisynthetic FNR weakness because it trains for cross-generator generalization. [arxiv](https://arxiv.org/abs/2508.06248)
-
-### Tightening 3 — Calibrator folding math spelled out ✅ Correct
-Your plan says "fold if mathematically safe" but gives no formula. Any agent or developer will get this wrong without the explicit formula. The math is: for logits `z = W·x + b`, calibrated logits are `z' = (z + bias_calib) / T`. Fold by setting `W_new = W / T` and `b_new = (b + bias_calib) / T`. After folding, verify parity again. Add this verbatim to A.1.2.
-
-### Tightening 4 — Numeric thresholds in every gate ✅ Critical
-Your current plan uses "healthy", "acceptable", "comfortably under timeout" — these are not actionable for an agent. The correct numbers are:
-- **A.1.1 parity:** fp32 ≤ `1e-3` AND bf16 ≤ `5e-3` (bf16 must be required, not optional)
-- **C.2.7 LOGO acceptance:** worst-family SN34 ≥ `0.65` or current baseline LOGO − `0.05`, whichever is higher
-- **E.2 small acceptance:** SN34 ≥ `0.55`, runtime ≤ 75% of timeout
-- **E.4 full acceptance:** SN34 ≥ `0.70`, `|GASBench SN34 − local val SN34| ≤ 0.05`, runtime margin ≥ 25%
-- **D.3 ZIP size:** ≤ 5 GB
-
-### Tightening 5 — Size-safe manifest must be mandatory ✅ Correct
-A.1.3 currently says "Candidate split *can be rebuilt* from size-safe manifest." This is too soft. Change it to **must rebuild**, and C.2.5 training run **must** record the manifest sha256 in its train report. 
-
-***
-
-## Additional gaps the other agent did NOT mention (my own findings)
-
-### Gap A — GenD implementation detail missing
-Your plan names GenD but does not describe what "LayerNorm-only" means for DINOv3 specifically. For DINOv3-L, "LayerNorm-only" means: freeze all parameters, then unfreeze only `LayerNorm.weight` and `LayerNorm.bias` in every transformer block. Combined with L2-normalized feature space and metric learning loss (the hyperspherical manifold component from the GenD paper).  This needs to be written into C.2.3 or a new C.2.3.5 so your agent does not guess. The L2-normalization + metric loss is the part people miss. [arxiv](https://arxiv.org/html/2508.06248v2)
-
-### Gap B — GAS-Station week delta-pull is still unspecified
-`B.2.1` says "pull additional GAS-Station weeks if available" and targets ≥4 weeks. But there is no specification for **how** to pull only the delta (new rows only, identified by `gasstation_iso_week`). Without this, every weekly refresh either re-downloads everything or misses new data. The `08_weekly_refresh.sh` script in your tree is unspecified.  Add a concrete delta-pull procedure: compare latest `gasstation_iso_week` in local manifest against upstream, pull only missing weeks.
-
-### Gap C — No explicit rollback procedure
-Block G says "rehearse rollback" and `architecture_final.md` describes rollback architecture in detail.  But `plan_remaining.md` has no concrete rollback section — no step-by-step procedure for what to do if a mainnet push tanks your score. The architecture doc says "re-push previous package if server behavior supports it" but `plan_remaining.md` never translates that into a checklist. This is a high-severity gap for Block H.
-
-### Gap D — `dataset_audit.csv` format conflict
-Your plan says `B.2.5` should write `dataset_audit.csv` or JSON. Your `architecture_final.md` says "Use Parquet as primary manifest format. Use CSV only for inspection."  These conflict. Pick one format per your other agent's advice: **CSV for the audit file** (grep-ability), Parquet for manifests.
-
-### Gap E — No mention of the hyperspherical metric loss from GenD
-The GenD paper's key insight is not just "train only LayerNorm" — it also enforces **L2 normalization of features** and uses **metric learning** (ArcFace or similar) to enforce a hyperspherical manifold.  If you only implement the LayerNorm-only part without the metric learning loss, you get a weaker version of GenD. Your `losses.py` in `architecture_final.md` does not mention metric learning loss. Add it as a C.2 option. [arxiv](https://arxiv.org/abs/2508.06248)
-
-***
-
-## Summary table — what to add before handoff
-
-| Item | Where to add | Priority |
-|---|---|---|
-| FSDP2 scaffold stub now | Section 13, between items 4–5; F prerequisites | **High** |
-| GenD in C.2 with full description (LayerNorm + L2 + metric loss) | New C.2.3.5 or expand C.2.3 | **High** |
-| Calibrator fold formula verbatim | A.1.2 | **High** |
-| Numeric thresholds in all gates | A.1.1, C.2.7, E.2, E.4, D.3 | **High** |
-| Mandatory size-safe manifest re-split | A.1.3, change "can" to "must" | **High** |
-| GAS-Station delta-pull procedure in weekly loop | B.2.1, section 08_weekly_refresh.sh | Medium |
-| Rollback step-by-step in Block H | Section 11 / Block H | Medium |
-| dataset_audit.csv format — pick CSV, remove JSON option | B.2.5 | Low |
-| GenD metric learning loss in `losses.py` spec | architecture_final.md / C.2 | Medium |
-
-***
-
-## Final answer to your question
-
-**Yes, `plan_remaining.md` is a strong 2026-grade plan.** Your other agent's verdict of "85%, add 5 tightenings" is accurate.  The block order is right, the gates are right, the technical choices are right, and the "do not push before testnet" rule is the single most important policy in the whole document.
-
-Add the 5 tightenings inline before handing to your agent, plus the GenD metric-learning detail (Gap E above — the most technically important of my additional findings), and the rollback checklist in Block H. Then start at §13 item 1.
-
-**Do not rent GPU until Block E gate passes. That is the one rule that supersedes everything else.** 
-                            
-  Verdict                                                                                                                                         
-                                                                                                                                                  
-  Yes — hand it to the agent. It's a solid 2026-grade plan. ~85% of what I'd write myself, with the right gates in the right order. Five small    
-  tightenings would push it to 95%; everything else is style.                                                                                     
-                                                                                                                                                  
-  What's strong (don't change)                                                                                                                    
+  Add to C.2: "For each candidate resolution that wins the sweep, re-run        
+  train↔package parity and bf16/fp32 logit parity (≤5e-3 bf16, ≤1e-4 fp32) 
+  before any GASBench small/full run."                                          
+                  
+  2. No experiment budget — combinatorics will eat a week                       
   
-  1. Doc priority is correct — plan_remaining.md wins, local repos win over docs for contract, plan_1.md explicitly downgraded to audit-only. This
-   kills the stale-doc trap.
-  2. Block ordering is right — A.1 → B.2 → C.2 → D → E → F → G → H → I. No mainnet shortcuts.                                                     
-  3. The four critical silent-failure gates are present:                                                                                          
-    - A.1.1 train↔package parity (the biggest one)                                                                                                
-    - A.1.2 calibrator embedding (the second biggest)                                                                                             
-    - A.1.3 image-size safety (prevents rental-GPU OOM)                                                                                           
-    - A.1.4 determinism (prevents irreproducible rental runs)                                                                                     
-  4. F gate explicitly forbids auto-rent — "User must approve Block F spending." Critical guardrail.                                              
-  5. Testnet week is non-negotiable before mainnet. Most miners skip this and get burned.                                                         
-  6. C.2 has the right 2026 ingredients: forensic loss (focal+CE+Brier), hard-bucket sampler from failure parquet, MAC/token-ranked head, SWA,    
-  multi-slice eval, LOGO, calibration gate.                                                                                                       
-  7. "What not to do" §14 is explicit — packaging uncalibrated logits, trusting local val as private-holdout, training on leaky splits, etc.      
-                                                                                                                                                  
-  What needs tightening (5 things to add before handoff)                                                                                          
-                                                                                                                                                  
-  1. Make FSDP2 a hard prerequisite for Block F, not optional                                                                                     
+  As written, C.2 is 4 resolutions × 4 head modes × 3 γ values × 2 tuning modes 
+  × {sampler on/off} × forensic loss on/off ≈ 192 runs. Agent will either (a)
+  stall in sweep hell, or (b) cherry-pick.                                      
                   
-  Section 9 says "Add distributed/FSDP2 or Accelerate scaffold if using multi-GPU or large backbone." For DINOv3-L full FT @ 288 on a single A100 
-  80GB you don't strictly need it, but for DINOv3-H+ LoRA or two-expert you do. Move FSDP2 scaffold (using torch.distributed.fsdp.fully_shard — 
-  the 2026 API, not FSDP1) into F prerequisites so the rental clock doesn't start with a missing scaffold.                                        
+  Replace with a sequential greedy schedule:
+  - Stage 1: lock resolution (sweep at frozen-CLS, pick winner). 4 runs.
+  - Stage 2: lock head mode at winning res (cls → mac → mil_topk). 3 runs.      
+  - Stage 3: lock loss config at winning res+head. 4 runs (CE+Brier baseline,
+  focal γ∈{1.5,2.0}, +AUC).                                                     
+  - Stage 4: lock sampler (off vs hard-bucket+family-diverse). 2 runs.          
+  - Stage 5: tuning mode (frozen vs LayerNorm-only). 2 runs.                    
+  - Stage 6: SWA/EMA on/off. 2 runs.                                            
+                                                                                
+  Total: ~17 candidate runs, not 192. Each stage's winner is frozen; later      
+  stages do not re-search prior axes.                                           
+                                                                                
+  3. No LOGO (leave-one-generator-out) gate                                     
                   
-  2. Add GenD (LayerNorm-only) as a C.2 local experiment
+  2026 standard for OOD generalization. Without it, a model that memorizes 43   
+  families looks great on val and falls over on next-week's GAS-Station. Add as
+  C.2.X — Leave-One-Generator-Out evaluation: for each major family (gasstation,
+   sd-family, flux, midjourney, face-swap), train without that family, evaluate
+  on it, report worst-family SN34. Hard gate: worst-family SN34 ≥ 0.65 before
+  that candidate goes to packaging.
 
-  GenD (2508.06248) trains only LayerNorm parameters — 0.03% trainable params, runs on RTX 3070 in <1 hour, and is the strongest cross-dataset    
-  2026 baseline. Currently the plan only mentions it in F.6 (optional, on rented GPU). Move it to C.2 as a third local candidate alongside
-  frozen-probe and MAC head. Cheapest 2026 generalization win.                                                                                    
-                  
-  3. Spell out the calibrator folding math in A.1.2
+  4. No explicit per-bucket pass thresholds
 
-  The plan says "Prefer folding temperature and bias into the final linear head if mathematically safe." Agent will get this wrong without the    
-  formula. Add:
-                                                                                                                                                  
-  ▎ For 2-class logits z = W·x + b, calibrated logits are z' = (z + bias_calib) / T. Fold by setting W_new = W / T and b_new = (b + bias_calib) / 
-  ▎ T. After folding, package returns calibrated logits with no separate calibrator import. Verify by re-running train↔package parity post-fold.
-                                                                                                                                                  
-  4. Put numerical thresholds in every gate                                                                                                       
+  Failure buckets are tracked but C.2 has no "you must beat X" line. Use the    
+  current DINOv3-L baseline as the floor:
+  - GAS-Station FNR ≤ 5% (currently misses 18, mostly 2026W15 — acceptable      
+  target)                                                                       
+  - Face-swap semisynthetic FNR ≤ 20% (currently 25% on DINOv3-L)
+  - FaceDisguiseDB FPR ≤ 3%                                                     
+  - Real FPR ≤ 4% (DINOv3-L is at 3.87%)                                        
+                                        
+  Any candidate that regresses on more than one bucket vs. DINOv3-L baseline is 
+  rejected.                                                                     
+                                                                                
+  5. MIL top-k under-specified                                                  
+                  
+  "Top-k suspicious patches → image logit" needs a recipe. Concrete:            
+  - Patch logits = Linear(D→2) applied to each of the N patch tokens.
+  - k = max(8, 0.1 × N_patches) (so 224→k=8, 384→k=58, 448→k=78).               
+  - Aggregator = mean(top-k by P(synthetic)) for image logit, then concat with
+  CLS/MAC logit and learn a 2-element fusion weight.                            
+  - Don't use learned attention pooling first pass — too many params for the    
+  data size you have.                                                           
+                                                                                
+  6. GASBench small must time the resolution, not just local
+                                                                                
+  Resolution sweep "runtime margin ≥ 25%" can't be measured on your dev box. Add
+   to C.2: "Each surviving resolution must run gasbench --small end-to-end and  
+  report batch_inference_time_ms and inference_time_ms. Margin = (timeout −     
+  observed) / timeout. Reject if margin < 25%."
+
+  ---                                                                           
+  Smaller cleanups
+                                                                                
+  - GenD recipe: spell out "freeze backbone, train LN params + classifier head,
+  L2-normalize CLS feature before head" — paper-correct one-liner so agent      
+  doesn't reinvent.
+  - Augmentation library: pick torchvision.transforms.v2 (2026 API, GPU-aware). 
+  Don't roll your own JPEG codec — use Pillow round-trip via                    
+  torchvision.transforms.v2.JPEG (added in TV 0.17+).
+  - Don't add peft to package code — repeat this constraint in C.2 since        
+  LayerNorm-only tuning is tempting to do via PEFT. Use plain                   
+  requires_grad_(False) then unfreeze LN params manually.
+  - Patch grid sanity: at 512, ViT/16 is 32×32=1024 patch tokens. DINOv3-L      
+  attention will be ~16× slower than 224. If 512 doesn't pass GASBench timing,  
+  drop it from the sweep — don't burn time on it.
+                                                                                
+  ---             
+  Claims to verify, not trust
+                             
+  These are plausible but the agent quoted them from memory. Make the agent
+  cite-or-skip before basing C.2 on them:                                       
   
-  Several gates use words ("healthy", "acceptable", "comfortably under timeout") instead of numbers. Replace with:                                
-                  
-  - E.2 small acceptance: SN34 ≥ 0.55, runtime ≤ 75% of timeout                                                                                   
-  - E.4 full acceptance: SN34 ≥ 0.70, |GASBench SN34 − local val SN34| ≤ 0.05, runtime margin ≥ 25%
-  - C.2.7 LOGO acceptance: worst-family SN34 ≥ 0.65 (or current baseline LOGO − 0.05, whichever is higher)                                        
-  - D.3 ZIP size: ≤ 5 GB (BitMind slot limit)                                                                                                     
-  - A.1.1 parity: fp32 ≤ 1e-3 AND bf16 ≤ 5e-3 — make bf16 required, not "if tested"                                                               
+  - NTIRE 2026 numbers (108,750/185,750/42/36) — pull from the official NTIRE   
+  2026 dataset card or organizer page; do not cite from memory.
+  - LOGER arXiv ID — claim was 2604.03558. Verify the URL resolves and the      
+  methodology matches before copy-pasting MIL design from it.                   
+  - HEDGE methodology — verify the high-res + MetaCLIP2 + logit-fusion claim
+  from the actual paper; if HEDGE turns out to be different, drop it from the   
+  rationale.      
+  - Effort orthogonal SVD as ICML 2025 oral — verify; even if true, agent       
+  already correctly says "not blocking", so it's low-risk.                      
+  - GASBench default batch=32 — already in your local gasbench repo. Have the
+  agent grep bitmind-subnet/gasbench for the actual constant rather than trust  
+  the doc claim.  
+                                                                                
+  If any of these don't verify cleanly, the methodology still stands (resolution
+   sweep, MAC, MIL, GenD, family-diverse sampler are sound on first principles),
+   but the justification in plan_remaining.md should be rewritten to not depend 
+  on unverified citations.
+
+  ---
+  Final order to give the agent
+                               
+  Paste this into plan_remaining.md C.2 verbatim, then say "execute":
+                                                                                
+  C.2 EXECUTION ORDER (sequential greedy, freeze winners)
+                                                                                
+  C.2.1  Add evaluation/resolution_sweep.py.                                    
+         Eval frozen-CLS DINOv3-L at 224, 288, 384, 448. Per-res calibrate.     
+         Each surviving res: run train↔package parity + gasbench --small.       
+         Lock winner. Reject any res with runtime margin < 25%.
+                                                                                
+  C.2.2  Add training/augmentations.py (torchvision.transforms.v2).             
+         L1 clean, L2 mild (JPEG q=85, blur σ≤1.0, ±10% brightness),            
+         L3 moderate (JPEG q=70, blur σ≤2.0, downscale 0.5x→up),                
+         L4 heavy (JPEG q=50, noise σ=0.05, color jitter).                      
+         Train at L2 default; eval on L1-L4 separately.                         
+                                                                                
+  C.2.3  Wire forensic loss into train_frozen_probe.py.                         
+         Sweep γ ∈ {1.0, 1.5, 2.0} at α=0.5, ls=0.05, brier_w=0.25.             
+         Gate: calibrated SN34. Lock winner.                                    
+                                                                                
+  C.2.4  Optional: add --auc-weight ≤ 0.05. Reject if Brier worsens.            
+                                                                                
+  C.2.5  Add data/hard_bucket_sampler.py.                                       
+         Per-batch: family-uniform sampling × bucket-oversample factor
+         from failure parquet. Cap any family at 25% of batch.                  
+         A/B vs uniform sampling. Lock winner.                                  
+                                                                                
+  C.2.6  Extend models/dinov3_binary.py with head_mode={cls,mac,mil_topk}.      
+         MAC: concat(CLS, mean(REG), mean(patch)) → LN → Linear.
+         MIL: patch logits → top-k mean (k=max(8,0.1·N)) fused with CLS/MAC.    
+         A/B at locked res+loss+sampler. Lock winner.                           
+                                                                                
+  C.2.7  Add --tuning-mode={frozen, layernorm}.                                 
+         LayerNorm-only: freeze backbone, unfreeze LN params + head,            
+         L2-normalize CLS before head. A/B vs frozen. Lock winner.              
+                                                                                
+  C.2.8  Leave-One-Generator-Out eval on locked candidate.                      
+  C.2.7  Add --tuning-mode={frozen, layernorm}.
+         LayerNorm-only: freeze backbone, unfreeze LN params + head,
+         L2-normalize CLS before head. A/B vs frozen. Lock winner.
+
+  C.2.8  Leave-One-Generator-Out eval on locked candidate.
+         Train without {gasstation, sd-family, flux, midjourney, face-swap}
+         in turn. Worst-family SN34 ≥ 0.65 required.
+
+         A/B at locked res+loss+sampler. Lock winner.
+
+  C.2.7  Add --tuning-mode={frozen, layernorm}.
+         LayerNorm-only: freeze backbone, unfreeze LN params + head,
+         L2-normalize CLS before head. A/B vs frozen. Lock winner.
+
+  C.2.8  Leave-One-Generator-Out eval on locked candidate.
+         Train without {gasstation, sd-family, flux, midjourney, face-swap}
+         in turn. Worst-family SN34 ≥ 0.65 required.
+
+  C.2.9  Optional SWA/EMA. Accept only if calibrated SN34 improves.
+
+  C.2 EXIT GATE (all required):
+    - calibrated val SN34 ≥ 0.85 on size-safe candidate split
+    - face-swap FNR ≤ 20%, GAS-Station FNR ≤ 5%, FaceDisguiseDB FPR ≤ 3%
+    - real FPR ≤ 4%
+    - LOGO worst-family SN34 ≥ 0.65
+    - train↔package parity passes at locked resolution
+    - gasbench --small runtime margin ≥ 25%
+    - per-resolution calibrator embedded in package
+
+  ---
+  Bottom line: agent's update is the right shape. Don't tell them "execute as-is." Tell them: "Apply the 6 missing pieces above, replace C.2 with
+  the sequential greedy order, then execute." The methodology is 2026-current; the gaps are operational, not conceptual.
+
+  Want me to apply these as inline edits to docs/plan_remaining.md so the agent has one source of truth?
+
+  o expand)                   
+                                                   
+● I verified everything by direct web search. Most agent claims hold up, but two need adjustment. Below is the complete update package — copy each
+   block into plan_remaining.md exactly where indicated. No implementation, just the doc edits.                                                   
                                                                                                                                                   
-  5. Force size-safe manifest re-split, don't make it optional                                                                                    
+  ---                                                                                                                                             
+  A. What 2026 web verification confirmed (and what it changed)                                                                                   
                                                                                                                                                   
-  A.1.3 says "Candidate split can be rebuilt from size-safe manifest." That's too soft — if the agent doesn't rebuild, the next training still    
-  loads the >100MP image. Change to must rebuild, and the C.2.5 training run must use the size-safe split (record manifest sha256 in train
-  report).                                                                                                                                        
-                  
-  Two smaller fixes
+  ┌──────────────────────────────────┬─────────────────────────────────────────────────────────┬─────────────────────────────────────────────┐    
+  │           Agent claim            │                     Verified status                     │                   Action                    │    
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ NTIRE 2026: 108,750 real +       │                                                         │                                             │
+  │ 185,750 generated, 42            │ Confirmed (arXiv 2604.11487)                            │ Cite paper ID in plan                       │
+  │ generators, 36 transformations   │                                                         │                                             │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ NTIRE eval = ROC AUC, not SN34   │ Confirmed                                               │ Add caveat to plan: NTIRE-optimal ≠         │
+  │                                  │                                                         │ SN34-optimal                                │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ LOGER paper = arXiv 2604.03558,  │ Confirmed. Global = heterogeneous VFM at multi-res;     │                                             │
+  │ 2nd place NTIRE 2026             │ Local = MIL top-k + dual supervision; logit-space       │ Cite + adopt MIL recipe                     │
+  │                                  │ fusion. Full ensemble = 0.8901 AUC                      │                                             │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ GenD = arXiv 2508.06248,         │ Confirmed, WACV 2026 (not "2508 dated paper")           │ Update citation                             │
+  │ LayerNorm-only, 0.03% params     │                                                         │                                             │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ GenD's headline result depends   │                                                         │ NEW caveat for plan: BitMind has unpaired   │
+  │ on paired real-fake from same    │ Confirmed by paper                                      │ generators, so GenD may underperform vs     │
+  │ source video                     │                                                         │ paper claims. Treat as branch experiment,   │
+  │                                  │                                                         │ not silver bullet                           │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ Effort = arXiv 2411.15633, ICML  │                                                         │                                             │
+  │ 2025 Oral, SVD orthogonal,       │ Confirmed. Plug-and-play into ViT/CLIP                  │ Cite + keep as later C.2 experiment         │
+  │ ~0.19M params                    │                                                         │                                             │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ DINOv3 = 4 register tokens for   │ Confirmed                                               │ Use in MAC head                             │
+  │ background outlier absorption    │                                                         │                                             │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │                                  │ Partially supported. New paper arXiv 2511.22471         │                                             │
+  │ MAC head = CLS+REG+mean(patch)   │ ("Rethinking Cross-Generator Image Forgery Detection    │ Add patch-only and patch-attention heads as │
+  │                                  │ through DINOv3") says authenticity cues are in patch    │  alternative, not just MAC                  │
+  │                                  │ tokens, not in CLS/register summary tokens              │                                             │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ HEDGE                            │ Not found in clean form                                 │ Drop reference; keep MetaCLIP2 idea behind  │
+  │                                  │                                                         │ a guard                                     │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────────────────┤
+  │ ScaleDF (diversity > raw count)  │ Found general support, no canonical paper               │ Keep idea, drop name                        │
+  └──────────────────────────────────┴─────────────────────────────────────────────────────────┴─────────────────────────────────────────────┘
 
-  - B.2.5: change "csv or JSON" to a single format. Pick CSV for grep-ability.                                                                    
-  - Section 13 immediate next checklist: insert "Add FSDP2 scaffold (deferred until needed but stub in training/distributed.py now)" between items
-   4 and 5, so the rental day doesn't surprise you.                                                                                               
-                  
-  What's intentionally not in the plan (and that's OK)                                                                                            
-                  
-  - No diffusion-feature detector branch (research-stretch, defer to V3+)                                                                         
-  - No competitor monitoring / WTA timing (acceptable for first push; add in I)
-  - No CI/pytest (solo miner, not strictly needed)                                                                                                
-  - No two-expert ensemble before single-expert is stable (correct ordering)
-                                                                                                                                                  
-  Final answer to your question                                                                                                                   
-                                                                                                                                                  
-  Yes — tell your agent to start executing docs/plan_remaining.md from §13 item 1. Add the 5 tightenings above as inline edits to the doc before  
-  handoff so the agent doesn't have to interpret. The plan is sound, the gates are right, and the order respects the no-rush principle. Don't let
-  the agent rent GPU until Block E gate passes — that's the one rule everything else hinges on.                                                   
-                  
-✻ Sautéed for 1m 14s                    
-                                                                                          
-※ recap: Goal is to ship a BitMind SN34 discriminator without rushing to mainnet; current task is reviewing `docs/plan_remaining.md` against 2026 
-  SOTA. Next action: add the 5 tightenings (FSDP2-as-prereq, GenD in C.2, calibrator-fold math, numeric gate thresholds, mandatory size-safe      
-  re-split) to the doc, then hand it to the agent starting at §13 item 1. (disable recaps in /config)                                             
-                                                                                                                                                  
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-❯  
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ? for shortcuts
+  Two new things from verification the agent did not mention but matter:
+  1. arXiv 2511.22471 (DINOv3 cross-generator): patch tokens carry the signal, not CLS. → adds urgency to the MIL/patch head over MAC.
+  2. DINOv3-Huge single model with plain CE = 99.4% on HydraFake. → simple beats complex when backbone is right; don't over-engineer C.2.
 
+  ---
+  B. Edits to apply to docs/plan_remaining.md
 
-  A.1.3 says "Candidate split can be rebuilt from size-safe manifest." That's too soft — if the agent doesn't rebuild, the next training still
-  loads the >100MP image. Change to must rebuild, and the C.2.5 training run must use the size-safe split (record manifest sha256 in train
-  report).
+  Edit 1 — Add new section after §0 (line 68), before §1
 
-  Two smaller fixes
+  ## 0.5 Verified 2026 References
 
-  - B.2.5: change "csv or JSON" to a single format. Pick CSV for grep-ability.
-  - Section 13 immediate next checklist: insert "Add FSDP2 scaffold (deferred until needed but stub in training/distributed.py now)" between items
-   4 and 5, so the rental day doesn't surprise you.
+  These are the papers/methods this plan depends on. All verified by URL on 2026-04-29.
 
-  What's intentionally not in the plan (and that's OK)
+  - NTIRE 2026 challenge dataset and rules: arXiv 2604.11487. 108,750 real + 185,750 generated images, 42 generators, 36 transformations.
+  Evaluation metric is ROC AUC, not SN34.
+  - LOGER (NTIRE 2026 2nd place): arXiv 2604.03558. Global = heterogeneous VFM backbones at multi-resolution. Local = MIL top-k patch aggregation
+  with dual-level supervision. Logit-space fusion. Full 5-model ensemble = 0.8901 AUC.
+  - GenD (WACV 2026): arXiv 2508.06248. LayerNorm-only fine-tune, 0.03% trainable params, L2-normalized hyperspherical features, metric learning.
+  Code: github.com/yermandy/GenD. Caveat: GenD's headline generalization result requires paired real-fake training data from the same source.
+  BitMind candidate data is unpaired across generators, so expect a smaller lift than the paper reports.
+  - Effort (ICML 2025 Oral): arXiv 2411.15633. SVD orthogonal subspace decomposition, ~0.19M tunable params. Code:
+  github.com/YZY-stack/Effort-AIGI-Detection. Plug-and-play into any ViT/CLIP.
+  - DINOv3 register tokens: 4 prepended register tokens absorb background outliers and stabilize dense maps.
+  - DINOv3 patch-token signal (arXiv 2511.22471): authenticity cues in cross-generator forgery detection live in patch tokens, not concentrated in
+   CLS or register summary tokens. This biases head design toward patch-aware aggregation, not CLS-only.
 
-  - No diffusion-feature detector branch (research-stretch, defer to V3+)
-  - No competitor monitoring / WTA timing (acceptable for first push; add in I)
-  - No CI/pytest (solo miner, not strictly needed)
-  - No two-expert ensemble before single-expert is stable (correct ordering)
+  Important framing rule:
+  NTIRE 2026 papers optimize ROC AUC. BitMind SN34 = sqrt(MCC_norm^1.2 × Brier_norm^1.8) and is calibration-heavy. A method that lifts AUC may
+  regress Brier and lose SN34. Every borrowed recipe must be re-gated by calibrated SN34, not by the source paper's metric.
 
-  Final answer to your question
+  Edit 2 — Replace §6 Block C.2 entirely (lines 433–626)
 
-  Yes — tell your agent to start executing docs/plan_remaining.md from §13 item 1. Add the 5 tightenings above as inline edits to the doc before
-  handoff so the agent doesn't have to interpret. The plan is sound, the gates are right, and the order respects the no-rush principle. Don't let
-  the agent rent GPU until Block E gate passes — that's the one rule everything else hinges on.
-Based on my deep read of all your docs (`plan_remaining.md`, `what_till_now.md`, `architecture_final.md`, `pleasereadthis.md`) and your actual code structure in `sn34_discriminator/`, here is my full honest verdict against 2026 SOTA.
+  This is the biggest change. Replace with:
 
-***
+  ## 6. Block C.2: Stronger Local Candidate
 
-## Verdict: 87/100 — Yes, it's a solid 2026-grade plan. Execute it.
+  Goal:
+  Beat DINOv3-L frozen probe SN34 0.817339 with a candidate worth packaging.
 
-The other agent's 85% estimate is slightly low. Your plan is actually closer to 87-88% complete *as written*. Here's the full breakdown.
+  Execution rule (sequential greedy):
+  Each sub-stage runs a small experiment set, picks a winner by calibrated SN34 on the size-safe candidate split, then freezes that axis. Later
+  stages do not re-search prior axes. Total target: ≤ 20 candidate runs across all C.2 stages, not a combinatorial sweep.
 
-***
+  Train↔package rule:
+  Any change to resolution, head mode, or tuning mode invalidates train-package parity. Re-run validate_train_package_parity.py before that
+  candidate moves into Block D.
 
-## What the Plan Gets Definitively Right
+  Calibration rule:
+  Calibration is per-(resolution, head, tuning_mode) triple. A calibrator fitted at 224 frozen-CLS does not apply to 384 MAC-LayerNorm.
 
-### Block ordering is correct
-A.1 → B.2 → C.2 → D → E → F → G → H → I is the right order for 2026. You cannot rent GPU meaningfully until you know your local pipeline is parity-safe. Most miners who fail SN34 skip this gate and discover the bug only after burning $300 on cloud compute.
+  ### C.2.0 Resolution Sweep (do first, cheapest gate)
 
-### The four A.1 silent-failure gates are exactly right
-- **A.1.1 train↔package parity** — this is the #1 silent killer. Your `what_till_now.md` confirms that DINOv3-L calibration lives in a *separate* safetensors file right now. That means if `export_dinov3_frozen_package.py` doesn't embed it, every push is uncalibrated, even though local eval says calibrated. This gate must exist before anything else.
-- **A.1.2 calibrator embedding** — directly related. The calibrator math (`T=0.965`, `bias=[-0.229, +0.229]`) is already fitted. It must be folded into the package head or loaded inside `model.py`.
-- **A.1.3 image-size safety** — you already saw the `DecompressionBombWarning` in training. On a rented A100 with `num_workers=8`, that kills a training run at hour 3.
-- **A.1.4 determinism** — on rental GPU, irreproducibility means you can't diagnose a score drop. Seed + `torch.backends.cudnn.deterministic` is mandatory.
+  Task:
+  - Add `sn34_discriminator/src/sn34disc/evaluation/resolution_sweep.py`.
+  - Use the locked frozen-CLS DINOv3-L baseline weights from §15.
+  - Evaluate on size-safe candidate validation at 224, 288, 384, 448 only.
+  - Use patch-clean multiples of 16; do not use 488 or any non-multiple of 16.
+  - Re-fit calibrator per resolution on the calibration split.
+  - Measure both calibrated SN34 and per-batch inference time on local GPU.
+  - For any resolution that wins on SN34, also run gasbench --debug end-to-end and capture batch_inference_time_ms and inference_time_ms.
 
-### The data architecture is production-grade for 2026
-28,883 strict-deduped rows, 43 generator families, 2 GAS-Station weeks, zero SHA256/pHash leakage across splits. This is better than most published SN34 baselines. The architecture doc's Parquet manifest schema with `phash`, `generator_model`, `gasstation_iso_week`, and `hf_revision` fields is exactly what you need for drift tracking in Block I.
+  Acceptance:
+  - Report compares calibrated SN34, Brier, ECE, real FPR, synthetic FNR, semisynthetic FNR per resolution.
+  - A resolution is locked only if all of: calibrated SN34 strictly improves over 224 baseline, Brier does not regress by more than 0.005, runtime
+   margin on gasbench --debug ≥ 25 percent of timeout.
+  - Default expected winner: 384. Aggressive: 448. 512 is not in the sweep because ViT/16 token count grows quadratically and validator runtime is
+   unknown.
 
-### Scoring is correctly specified
-`SN34 = alpha * MCC + beta * Brier` with `alpha=1.2`, `beta=1.8` is hardcoded and verified by comparing local metrics to GASBench exactly. The beta > alpha asymmetry means calibration is not cosmetic — a 0.01 Brier improvement is worth ~0.018 SN34 points. Your plan treats calibration as mandatory and your code already guards against single-class calibration sets. That's correct and rare.
+  ### C.2.1 Forensic Loss with γ Sweep
 
-### Block F spending gate is explicit
-"User must approve Block F spending" is the most important single rule in the document. The plan correctly chains Block F behind all of A.1, B.2, C.2, D, and E passing first.
+  Task:
+  - Update `train_frozen_probe.py` (or split out `train_image.py`).
+  - Add `--loss {ce_brier, forensic}`, `--focal-gamma`, `--focal-alpha`, `--label-smoothing`, `--brier-weight`, optional `--auc-weight`.
+  - Sweep γ ∈ {1.0, 1.5, 2.0} at α=0.5, label_smoothing=0.05, brier_weight=0.25.
+  - Do not hardcode γ=2.0. Pick by calibrated SN34, not accuracy or AUC.
+  - AUC surrogate is optional only; auc_weight ≤ 0.05; reject if Brier or SN34 worsens.
 
-### Import blocklist is 2026-accurate
-The sandbox import architecture in `architecture_final.md` matches the actual BitMind sandbox constraints you verified from live `bitmind-subnet` code. Blocking `peft`, `os`, `subprocess`, `requests`, `pickle`, and `eval` in the static analyzer before every ZIP is exactly right.
+  Acceptance:
+  - Train report records loss type and all loss parameters.
+  - A loss config is locked only if calibrated SN34 strictly improves over CE+Brier baseline.
+  - If γ=2.0 wins on AUC but loses on calibrated SN34, reject γ=2.0 and use γ=1.5 or CE+Brier.
 
-### C.2 ingredients are 2026-correct
-Forensic loss (focal + CE + Brier), hard-bucket sampler from failure parquet, MAC/token-ranked pooling, SWA, multi-slice eval, LOGO, calibration gate — every one of these is a real 2026 discriminator technique, not cargo-cult engineering.
+  ### C.2.2 Hierarchical Robust Augmentation
 
-***
+  Task:
+  - Add `sn34_discriminator/src/sn34disc/training/augmentations.py` using `torchvision.transforms.v2`.
+  - L1 clean: resize+center-crop only.
+  - L2 mild: JPEG q=85, blur σ ≤ 1.0, ±10% brightness/contrast/color.
+  - L3 moderate: JPEG q=70, blur σ ≤ 2.0, downscale 0.5x → upscale, mild noise.
+  - L4 heavy: JPEG q=50, noise σ=0.05, color jitter ±20%, elastic-light geometry.
+  - Train at L2 default; calibrate on clean (L1).
+  - For evaluation, build the val_distorted slice in B.2.6 from L2/L3/L4 mix.
+  - Use `torchvision.transforms.v2.JPEG` for codec fidelity, do not invent a JPEG path.
 
-## The Five Tightenings (Confirm the Other Agent Is Right)
+  Acceptance:
+  - Train report records augmentation policy version and per-level probabilities.
+  - L2/L3/L4 must improve val_distorted SN34 without regressing val_static SN34 by more than 0.03.
+  - Augmentation is disabled for calibration fitting.
 
-The other agent identified five real gaps. I agree with all five, but I can rank them by actual risk to your project:
+  ### C.2.3 Hard-Bucket Sampler with Family Diversity
 
-### 1. Calibrator fold math (HIGHEST RISK — add this today)
-The plan says "prefer folding temperature and bias into the final linear head if mathematically safe" but gives no formula. An agent implementing this will get it wrong. The correct formula is:
+  Task:
+  - Add `sn34_discriminator/src/sn34disc/data/hard_bucket_sampler.py`.
+  - Read failure parquet from current best DINOv3-L run.
+  - Compute per-row weight = base_uniform_over_families × bucket_oversample_factor.
+  - Buckets: GAS-Station false negatives (especially 2026W15), face-swap semisynthetic false negatives, FaceDisguiseDB false-positive real,
+  FakeClue-style misses.
+  - Cap any single generator-family at 25 percent of any batch.
+  - Cap any single dataset at 30 percent of any batch.
+  - Keep class balance within ±5 percent of 50/50 real/positive.
 
-For 2-class logits \(z = Wx + b\), calibrated logits are \(z' = (z + b_\text{calib}) / T\). Fold by:
-\[W_\text{new} = W/T, \quad b_\text{new} = (b + b_\text{calib})/T\]
+  Acceptance:
+  - Sampler report shows before/after bucket weights and per-family batch share.
+  - Train uses sampler. A/B vs uniform sampling on locked res+loss; lock winner by calibrated SN34.
+  - No family appears in more than 25 percent of any batch.
 
-After folding, the package returns calibrated logits with zero separate calibrator import. Verify by re-running A.1.1 parity on the folded package. Your current values are `T=0.965`, `bias=[-0.229, +0.229]`. The fold is safe here because T is close to 1 and the bias is small.
+  ### C.2.4 Head Mode A/B (CLS → MAC → MIL top-k)
 
-### 2. Numeric thresholds in every gate (HIGH RISK)
-Several gates use words instead of numbers. Replace with:
-- **A.1.1 parity**: fp32 max_abs_diff ≤ 1e-3 AND bf16 ≤ 5e-3. Make bf16 required, not optional.
-- **E.2 small acceptance**: SN34 ≥ 0.55, runtime ≤ 75% of timeout
-- **E.4 full acceptance**: SN34 ≥ 0.70, |GASBench SN34 − local val SN34| ≤ 0.05, runtime margin ≥ 25%
-- **C.2.7 LOGO acceptance**: worst-family SN34 ≥ 0.65 (or baseline LOGO − 0.05, whichever is higher)
-- **D.3 ZIP size**: ≤ 5 GB
+  Task:
+  - Extend `models/dinov3_binary.py` with `head_mode={cls, mean_patch, mac, patch_attn, mil_topk}`.
+  - MAC: concat(CLS, mean(register_tokens), mean(patch_tokens)) → LayerNorm → Linear(D' → 2).
+  - patch_attn: learned 1-layer attention pooling over patch tokens, then concat with CLS → Linear.
+  - mil_topk: per-patch logits via Linear(D → 2) shared head, take top-k patches by P(synthetic), aggregate by mean(top-k logit). Fuse with CLS
+  logit via learned 2-element softmax. Use k = max(8, ceil(0.1 × N_patches)). At 224 N=196 → k=20; at 384 N=576 → k=58; at 448 N=784 → k=78.
+  - Per arXiv 2511.22471, patch-aware heads (mil_topk, patch_attn) are expected to outperform CLS-only on cross-generator slices. Test this
+  empirically; do not assume.
 
-### 3. Size-safe manifest must be mandatory, not optional (HIGH RISK)
-A.1.3 currently says "candidate split *can be rebuilt* from size-safe manifest." That word "can" means an agent will skip it. Change to: **C.2.5 training run must use the size-safe manifest, and must record manifest sha256 in train report.** You already saw the 100MP+ image warning during Block B candidate training. On rental GPU it becomes a crash.
+  A/B order:
+  - Run cls (baseline) → mac → mil_topk on locked res+loss+sampler.
+  - Optional: patch_attn if mac and mil_topk both improve, as a second-order check.
+  - Lock winner by calibrated SN34 + face-swap FNR jointly. If MAC wins SN34 but mil_topk wins face-swap by ≥ 5 percentage points, prefer
+  mil_topk.
 
-### 4. FSDP2 as hard Block F prerequisite (MEDIUM RISK)
-For DINOv3-L full FT at 288 on a single A100 80GB you don't strictly need it. But for DINOv3-H+ or two-expert, you do. The fix is small: add `training/distributed.py` as a stub now (deferred until needed), and add a line in Section 13 between items 4 and 5: *"Add FSDP2 scaffold stub in `training/distributed.py` now."* The 2026 API is `torch.distributed.fsdp.fully_shard`, not FSDP1.
+  Acceptance:
+  - Each head reports calibrated SN34, Brier, ECE, face-swap FNR, GAS-Station FNR.
+  - The winning head is the one that beats CLS-only on calibrated SN34 with no critical-bucket regression > 5 pp.
 
-### 5. GenD (LayerNorm-only) as a C.2 local experiment (MEDIUM RISK / BIG UPSIDE)
-GenD (arXiv 2508.06248) trains only LayerNorm parameters — 0.03% trainable params, runs on your RTX 3070 Laptop GPU in under an hour, and is the strongest cross-dataset generalization baseline published in 2026. Your plan only mentions it as F.6 optional on rented GPU. Move it to C.2 alongside frozen-probe and MAC head. It's the cheapest potential win in the whole plan. If it beats your DINOv3-L baseline at 0.817 SN34, you just saved an A100 rental day.
+  ### C.2.5 GenD LayerNorm-Only Tuning Branch
 
-***
+  Task:
+  - Add `--tuning-mode={frozen, layernorm, frozen_with_metric_head}`.
+  - LayerNorm mode:
+    - Freeze every parameter in the backbone via `param.requires_grad_(False)`.
+    - Iterate named parameters; unfreeze only those whose name matches `.layernorm`, `.norm1`, `.norm2`, `.norm`, or `.ln_*` (DINOv3 module
+  naming).
+    - Do not use peft. Do unfreezing manually so submitted package code never imports peft.
+    - L2-normalize the pooled feature before the classifier.
+    - Optional metric loss: ArcFace-style margin or supervised contrastive (InfoNCE) on the L2-normalized feature, in addition to forensic loss.
+  Treat as ablation only.
+  - Keep trainable parameter count tiny; report percentage of trainable parameters in train report.
 
-## Two Smaller Fixes
+  Caveat to honor:
+  GenD's WACV 2026 results depend on paired real-fake training samples from the same source. BitMind data is unpaired across generators. Expect a
+  smaller lift than the paper reports, especially on cross-generator generalization. Do not block C.2 on GenD outperforming frozen-probe.
 
-- **B.2.5**: Change "csv or JSON" to a single format. Pick **CSV** for grep-ability.
-- **Section 13 checklist**: Insert after item 4: *"Add FSDP2 scaffold stub in `training/distributed.py` (deferred but stubbed now)."*
+  Acceptance:
+  - Trainable parameter count and percentage logged.
+  - Frozen vs LayerNorm A/B at locked res+loss+sampler+head; lock winner by calibrated SN34.
+  - LayerNorm winner must not regress real FPR above 4 percent.
 
-***
+  ### C.2.6 Optional: Effort SVD Branch (deferred)
 
-## What's Correctly Absent (Don't Add)
+  Do not block C.2 on Effort. Implement only if C.2.0–C.2.5 produce a candidate and there is local time before Block D.
 
-These are intentionally not in the plan and that's correct:
-- No diffusion-feature detector branch — research stretch, defer to V3+
-- No competitor monitoring / WTA timing — acceptable for first push, add in Block I
-- No CI/pytest — solo miner, not strictly needed
-- No two-expert ensemble before single-expert is stable — the ordering is right
-- No video/audio — correctly gated behind image stability
+  Task (if attempted):
+  - Add `--tuning-mode=orthogonal_svd` from arXiv 2411.15633 reference repo recipe.
+  - Decompose the final classifier weight via SVD; freeze principal components, train residual components.
+  - Trainable params target ≈ 0.2M.
 
-***
+  Acceptance:
+  - Compared against LayerNorm winner; lock only if calibrated SN34 strictly improves and Brier does not regress.
 
-## Your Actual Current Position vs 2026 SOTA
+  ### C.2.7 SWA / EMA Optional Stabilizer
 
-| Metric | Your Current State | 2026 Competitive Threshold |
-|---|---|---|
-| Best local SN34 | **0.817339** (DINOv3-L frozen probe) | ~0.85+ for top-10 SN34 miners |
-| Backbone | DINOv3-L frozen probe (1 epoch) | DINOv3-L/H full FT or LoRA |
-| Calibration | Fitted, not yet embedded in package | Must be embedded |
-| Train↔package parity | Not yet verified for DINO candidate | Hard requirement |
-| Data breadth | 28,883 rows, 43 families, 2 GAS weeks | Adequate for local candidacy |
-| Semisynthetic FNR | 25% (weak spot) | Should be < 15% |
-| GASBench tested | Smoke only (score=0.32 not meaningful) | Must pass small + GAS-Station |
+  Task:
+  - Use `torch.optim.swa_utils` or simple checkpoint averaging across last 3–5 epochs.
 
-Your baseline of 0.817 from a **frozen probe, 1 epoch, batch=4** is genuinely strong. DINOv3-L full fine-tune with forensic loss and hard-bucket sampling on this same data should realistically reach 0.85+, which is competitive for 2026.
+  Acceptance:
+  - Accept only if calibrated SN34 and Brier both stay equal or improve.
+  - Reject otherwise; do not force SWA into the candidate.
 
-***
+  ### C.2.8 Final Candidate V2 Training
 
-## Final Answer
+  Task:
+  - Train DINOv3-L candidate v2 on the size-safe split with all locked stages: res, loss, sampler, head, tuning, optional SWA.
+  - 3 epochs default. Batch size ≤ 4 on RTX 3070 Laptop GPU. Larger batches deferred to Block F.
+  - Log to MLflow if A.1.5 is complete.
+  - Record: manifest path, manifest sha256, code git commit, locked configuration triple.
 
-**Yes — the plan is good and you should execute it starting from §13 item 1.** Add the five tightenings (calibrator fold math, numeric gate thresholds, mandatory size-safe re-split, FSDP2 stub, GenD in C.2) as inline edits to `plan_remaining.md` before handing to your agent. The block ordering is correct, the gates are real, the architecture is 2026-grade, and the no-rush principle is sound. The single most important rule remains: **do not rent GPU until Block E gate passes.**
+  Acceptance:
+  - Calibrated val SN34 ≥ 0.85 on size-safe candidate validation.
+  - Failure-bucket report produced.
+  - Train↔package parity re-run and passes at locked resolution.
+
+  ### C.2.9 Multi-Slice Validation (use slices from B.2.6)
+
+  Task:
+  - Evaluate candidate v2 on every slice: val_static, val_gas_recent, val_gas_old, val_semisynthetic, val_distorted, val_faces, val_documents,
+  val_low_quality.
+  - Report SN34, MCC, Brier, ECE, real FPR, synthetic FNR, semisynthetic FNR per slice.
+
+  Per-slice numerical thresholds (must all hold):
+  - val_static SN34 ≥ baseline 0.817
+  - val_gas_recent SN34 ≥ baseline val_gas_recent score (no regression)
+  - val_semisynthetic SN34 ≥ baseline − 0.03
+  - face-swap FNR ≤ 20 percent (baseline DINOv3-L is 25 percent; this is a strict improvement)
+  - GAS-Station FNR ≤ 5 percent (baseline misses 18, mostly 2026W15)
+  - FaceDisguiseDB FPR ≤ 3 percent (baseline 11 misses)
+  - real FPR overall ≤ 4 percent
+
+  ### C.2.10 Leave-One-Generator-Out
+
+  Task:
+  - Add `sn34_discriminator/src/sn34disc/evaluation/leave_one_generator_out.py`.
+  - Generator family hold-out list (run all five at minimum):
+    - gasstation
+    - sd-family (sd1.5/sd2/sdxl/sd3)
+    - flux
+    - midjourney/journeydb
+    - face-swap
+  - For each: train without that family, evaluate on it, report worst-family calibrated SN34.
+
+  Acceptance:
+  - Worst-family SN34 ≥ 0.65 absolute, or ≥ baseline LOGO − 0.05, whichever is higher.
+  - Worst family drives the next hard-bucket cycle.
+
+  ### C.2.11 Calibration Gate
+
+  Task:
+  - Fit per-(resolution, head, tuning_mode) calibrator on balanced calibration split.
+  - Compare temperature-only vs temperature+bias.
+  - Reject calibration if validation or any required slice SN34 regresses.
+
+  Acceptance:
+  - Brier improves and ECE improves on calibration split.
+  - Calibrated SN34 does not regress materially.
+  - Calibrator is foldable into the head per A.1.2 math: `W_new = W / T`, `b_new = (b + bias_calib) / T`.
+
+  ### C.2 Exit Gate (all required, no exceptions)
+
+  - Calibrated val SN34 ≥ 0.85 on size-safe candidate split.
+  - All per-slice thresholds in C.2.9 satisfied.
+  - LOGO worst-family SN34 ≥ 0.65.
+  - Train↔package parity passes at locked resolution: fp32 ≤ 1e-3, bf16 ≤ 5e-3, prediction agreement = 1.0.
+  - gasbench --debug runtime margin ≥ 25 percent at locked resolution.
+  - Calibrator embedded or foldable into head.
+  - Failure-bucket report produced and improved against DINOv3-L baseline on at least 2 of 3 (face-swap, GAS-Station, FaceDisguiseDB).
+
+  If any gate fails, do not proceed to Block D. Iterate inside C.2 with a documented hypothesis.
+
+  Edit 3 — Tighten §7 Block D (after line 643)
+
+  Add the following inside D.2 acceptance:
+
+  - Train↔package parity must run at the candidate's locked resolution from C.2.0, not at default 224.
+  - A second parity run is required after calibrator folding to confirm the folded head still matches calibrated training logits within fp32 ≤
+  1e-3, bf16 ≤ 5e-3.
+
+  Add to D.3 acceptance:
+
+  - Package manifest records: locked resolution, head mode, tuning mode, calibrator mode (folded_head | runtime_module), parity max_abs_diff fp32
+  and bf16, golden logits sha256.
+
+  Edit 4 — Tighten §8 Block E (around lines 691–740)
+
+  Replace E.2 acceptance with:
+
+  - gasbench --small SN34 ≥ 0.55.
+  - Reported batch_inference_time_ms p95 ≤ 75 percent of small-mode timeout.
+  - Brier on small ≤ local val Brier + 0.02.
+  - Prediction-agreement check vs local validation on the same image hashes (where available) ≥ 0.95.
+
+  Replace E.4 acceptance with:
+
+  - gasbench --full SN34 ≥ 0.70.
+  - |full_SN34 − local_val_SN34| ≤ 0.05.
+  - Runtime margin ≥ 25 percent on every batch and on full-run total.
+  - No silent dtype downgrade (bf16 stays bf16 end-to-end).
+
+  Edit 5 — Tighten §9 Block F (lines 755–790)
+
+  Move the FSDP2 line out of "Infrastructure tasks" up to "Required before renting" so it is a hard prerequisite. Replace the
+  Required-before-renting list with:
+
+  Required before renting:
+  - Block A.1 passed.
+  - Block B.2 passed or explicitly accepted.
+  - Block C.2 produced a package-worthy candidate that passes the C.2 Exit Gate.
+  - Block D package path passed.
+  - Block E gasbench --small and --gasstation-only and --full all passed.
+  - `sn34_discriminator/src/sn34disc/training/distributed.py` exists with a working FSDP2 scaffold using the 2026
+  `torch.distributed.fsdp.fully_shard` API. The scaffold must run a 2-step toy backward pass on the local box without error before any rental is
+  approved. (Local single-GPU runs do not need FSDP2 to execute, but the scaffold must exist and self-test.)
+
+  Edit 6 — Replace §13 Immediate Next Checklist (lines 887–913) with this exact list
+
+  ## 13. Immediate Next Checklist
+
+  A.1 leftovers (only the unfinished bits):
+  1. Wire calibrator embedding/folding in package export per A.1.2 math (`W_new = W / T`, `b_new = (b + bias_calib) / T`).
+  2. Confirm size-safe split is the only split used by future C.2 runs (delete or move the older split path so it cannot be loaded by mistake).
+  3. Add FSDP2 scaffold stub at `training/distributed.py` with a 2-step toy backward self-test. Defer real distributed work, but the file must
+  exist and self-test pass.
+
+  B.2 leftovers (data widening, can run in parallel to C.2.0):
+  4. GAS-Station delta-pull report (B.2.1).
+  5. Dataset failure audit CSV at `metadata/dataset_audit.csv` (B.2.5).
+  6. Build validation slices at `data/build_validation_slices.py` (B.2.6).
+  7. Add DVC tracking for parquet manifests; record manifest sha256 in every train report (B.2.7).
+
+  C.2 sequential execution (each step locks before next):
+  8. C.2.0 Resolution sweep evaluator. Lock resolution by calibrated SN34 and gasbench --debug runtime margin.
+  9. C.2.1 Forensic loss γ-sweep. Lock loss config.
+  10. C.2.2 Hierarchical augmentation L1-L4. Lock augmentation level.
+  11. C.2.3 Hard-bucket sampler with family diversity. Lock sampler on/off.
+  12. C.2.4 Head mode A/B (cls → mac → mil_topk; optional patch_attn). Lock head.
+  13. C.2.5 GenD LayerNorm-only A/B. Lock tuning mode.
+  14. C.2.7 SWA optional. Lock if it helps, drop if not.
+  15. C.2.8 Train candidate v2 with all locked configs.
+  16. C.2.9 Multi-slice validation against numerical thresholds.
+  17. C.2.10 Leave-One-Generator-Out evaluation.
+  18. C.2.11 Calibrate at locked (resolution, head, tuning_mode) and fold into head.
+
+  Block D:
+  19. Export packaged candidate at locked resolution with folded calibrator.
+  20. Run package preflight (offline, fp32, bf16, golden logits, no-NaN/no-Inf).
+  21. Run train↔package parity at locked resolution; second parity run after folding.
+  22. ZIP and manifest with full resolution/head/tuning/calibrator metadata.
+
+  Block E:
+  23. gasbench --debug.
+  24. gasbench --small.
+  25. gasbench --gasstation-only.
+  26. gasbench --full only if 23–25 are clean.
+
+  Stop here:
+  27. Stop and report. Do not rent GPU until user explicitly approves Block F based on this report.
+
+  Edit 7 — Append to §14 What Not To Do (after line 932)
+
+  Do not borrow a recipe from an NTIRE 2026 paper without re-gating by calibrated SN34. NTIRE optimizes ROC AUC; SN34 has Brier exponent 1.8.
+
+  Do not assume MAC head is best because NTIRE used it. arXiv 2511.22471 says authenticity cues live in patch tokens, not summary tokens. Run mac
+  vs mil_topk vs patch_attn before locking.
+
+  Do not assume GenD will give its paper-claimed lift. GenD requires paired real-fake from same source video; BitMind data is unpaired across
+  generators.
+
+  Do not search the loss × head × tuning combinatorial space. Use sequential greedy with one locked axis at a time.
+
+  Do not ship 488 or any non-multiple-of-16 resolution to a ViT/16 backbone.
+
+  Do not skip per-resolution recalibration when changing resolution. Logit distributions shift; the old calibrator is wrong at the new resolution.
+
+  Do not include peft in submitted package code, even when implementing LayerNorm-only or Effort. Do unfreezing manually with
+  `requires_grad_(False)` and selective unfreeze.
+
+  ---
+  C. New small files the agent should also produce
+
+  These are not new sections in the doc, but the agent will need to create them as it executes:
+
+  1. sn34_discriminator/artifacts/reports/c2_0_resolution_sweep.json — per-resolution calibrated metrics + gasbench debug timing.
+  2. sn34_discriminator/artifacts/reports/c2_1_loss_gamma_sweep.json — γ ∈ {1.0, 1.5, 2.0} with calibrated SN34.
+  3. sn34_discriminator/artifacts/reports/c2_4_head_mode_ab.json — cls/mac/mil_topk comparison.
+  4. sn34_discriminator/artifacts/reports/c2_5_tuning_mode_ab.json — frozen vs layernorm.
+  5. sn34_discriminator/artifacts/reports/c2_10_logo_results.json — per family worst-case SN34.
+  6. sn34_discriminator/artifacts/reports/dinov3_l_candidate_v2_multi_slice.json — final 8-slice gate.
+
+  ---
+  D. One-paragraph briefing to give your agent
+
+  ▎ Apply the edits in the response titled "What 2026 web verification confirmed" to docs/plan_remaining.md exactly as written. Do not paraphrase.
+  ▎  After applying, execute §13 in order. Stop after item 26 and write a status report. Do not start Block F. The C.2 stages are sequential
+  ▎ greedy: lock the winner of each stage by calibrated SN34, then proceed. Do not run a combinatorial sweep. Hard rule: any change to resolution,
+  ▎  head, or tuning mode invalidates train-package parity and must re-run validate_train_package_parity.py before proceeding. NTIRE 2026 papers
+  ▎ optimize ROC AUC, but BitMind SN34 is calibration-heavy via Brier exponent 1.8 — if a borrowed recipe lifts AUC but regresses calibrated SN34,
+  ▎  reject it.
+
+  ---
+  Sources
+
+  - NTIRE 2026 Challenge on Robust AI-Generated Image Detection in the Wild (arXiv 2604.11487)
+  - LOGER: Local–Global Ensemble for Robust Deepfake Detection in the Wild (arXiv 2604.03558)
+  - GenD: Deepfake Detection that Generalizes Across Benchmarks (arXiv 2508.06248, WACV 2026)
+  - GenD GitHub repository
+  - Effort: Orthogonal Subspace Decomposition (arXiv 2411.15633, ICML 2025 Oral)
+  - Effort GitHub repository
+  - Rethinking Cross-Generator Image Forgery Detection through DINOv3 (arXiv 2511.22471)
+  - DINOv3 Hugging Face docs
+  - DINOv3 reference repo
+  - NTIRE 2026 Workshop
+

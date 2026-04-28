@@ -366,6 +366,21 @@ Do not trust validation until metric unit tests and one GASBench comparison pass
 ## Step 7: Build DINOv3 Baseline
 Goal: start with DINO directly while preserving package, metric, calibration, and benchmark discipline.
 
+Current C.2 rule:
+
+Do not jump straight from frozen probe to one giant training run. Use sequential greedy locking:
+
+1. Run resolution sweep at `224`, `288`, `384`, `448`.
+2. Recalibrate per resolution.
+3. Lock resolution by calibrated SN34, Brier/ECE, and GASBench batched inference.
+4. Run focal gamma sweep only after resolution is locked.
+5. Add hierarchical augmentation only after the loss gate is clear.
+6. Add family-diverse hard sampler before head/tuning comparisons.
+7. Compare `cls`, `mac`, and `mil_topk`; patch-aware heads are mandatory to test.
+8. Compare frozen versus LayerNorm-only tuning.
+9. Add SWA/EMA only as an optional stabilizer.
+10. Do not run a combinatorial grid.
+
 1. Accept license for selected DINOv3 checkpoint.
 2. Start with `facebook/dinov3-vitl16-pretrain-lvd1689m` if hardware supports it.
 3. Use `facebook/dinov3-vitb16-pretrain-lvd1689m` if iteration speed or VRAM is constrained.
@@ -380,16 +395,19 @@ Goal: start with DINO directly while preserving package, metric, calibration, an
 12. Implement CLS plus mean patch head.
 13. Implement token-ranked pooling.
 14. Implement MAC head: CLS, register summary, mean patch, token-ranked summary.
-15. Read `num_register_tokens` from config when available.
-16. Do not assume every checkpoint has register tokens.
-17. Train only the head first.
-18. Use balanced sampler from Step 5.
-19. Use moderate distortions from GASBench DeeperForensics constants.
-20. Train 1 to 3 epochs for first baseline.
-21. Validate on static, recent GAS, old GAS, semisynthetic, distorted, and generator-holdout splits.
-22. Fit calibrator after training.
-23. Render offline package with hard-coded preprocessing.
-24. Run preflight, debug, small, and gasstation-only before any push decision.
+15. Implement MIL top-k head: patch logits, top-k suspicious patches, mean top-k aggregation, global-logit fusion.
+16. Read `num_register_tokens` from config when available.
+17. Do not assume every checkpoint has register tokens.
+18. Train only the head first.
+19. Use balanced sampler from Step 5.
+20. Upgrade sampler to preserve generator-family diversity before hard-bucket oversampling.
+21. Use moderate distortions from GASBench/DeeperForensics constants when present.
+22. Sweep focal gamma `1.0`, `1.5`, `2.0`; choose by calibrated SN34.
+23. Train 1 to 3 epochs for first baseline.
+24. Validate on static, recent GAS, old GAS, semisynthetic, distorted, and generator-holdout splits.
+25. Fit calibrator after training and refit when resolution/head/tuning changes.
+26. Render offline package with hard-coded preprocessing.
+27. Run preflight, train-package parity at locked resolution, debug, small, and gasstation-only before any push decision.
 
 DINO processor inspection:
 

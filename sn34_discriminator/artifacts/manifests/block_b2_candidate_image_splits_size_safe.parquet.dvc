@@ -1,0 +1,5 @@
+outs:
+- md5: 5b5333fbda9a68723e06786098687d4f
+  size: 1195549
+  hash: md5
+  path: block_b2_candidate_image_splits_size_safe.parquet
