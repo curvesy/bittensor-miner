@@ -1,0 +1,43 @@
+{
+  "artifacts_logged": [
+    "train_report.json"
+  ],
+  "determinism": {
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "deterministic_warn_only": false,
+    "fill_uninitialized_memory": true,
+    "seed": 34,
+    "use_deterministic_algorithms": true
+  },
+  "experiment_name": "sn34_dino_frozen_probe",
+  "metrics_logged": {
+    "calibration_brier": 0.076,
+    "calibration_sn34_score": 0.455,
+    "train_brier": 0.1,
+    "train_loss": 0.123,
+    "train_sn34_score": 0.4,
+    "val_brier": 0.078,
+    "val_sn34_score": 0.456
+  },
+  "missing_metrics": [],
+  "missing_params": [],
+  "mlflow_version": "3.11.1",
+  "output_dir": "sn34_discriminator/runs/experiments/a1_5_mlflow_smoke_sqlite",
+  "params_logged": {
+    "deterministic": "True",
+    "manifest_path": "smoke_no_training_manifest",
+    "manifest_sha256": "smoke",
+    "seed": "34",
+    "stage": "A.1.5",
+    "task": "mlflow_smoke"
+  },
+  "report_path": "sn34_discriminator/artifacts/reports/a1_5_mlflow_smoke.json",
+  "run_id": "7bfd6f4f27164c1ea6a230c630b834c1",
+  "status": "pass",
+  "tracking_uri": "sqlite:////home/sina/projects/BitMind_discriminator/sn34_discriminator/runs/experiments/a1_5_mlflow_smoke_sqlite/mlflow.db",
+  "train_report_artifact_present": true,
+  "train_report_path": "sn34_discriminator/runs/experiments/a1_5_mlflow_smoke_sqlite/train_report.json",
+  "ts_unix": 1777393512
+}

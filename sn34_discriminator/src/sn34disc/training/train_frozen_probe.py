@@ -29,11 +29,20 @@ def _maybe_start_mlflow(enabled: bool, output_dir: Path, params: dict[str, Any])
         return None
     try:
         import mlflow  # type: ignore[import-not-found]
+        from mlflow.tracking import MlflowClient  # type: ignore[import-not-found]
     except ImportError as exc:
         raise RuntimeError("MLflow tracking requested but mlflow is not installed") from exc
-    tracking_dir = output_dir / "mlruns"
-    mlflow.set_tracking_uri(tracking_dir.resolve().as_uri())
-    mlflow.set_experiment("sn34_dino_frozen_probe")
+    tracking_db = output_dir / "mlflow.db"
+    artifact_root = output_dir / "mlartifacts"
+    artifact_root.mkdir(parents=True, exist_ok=True)
+    tracking_uri = f"sqlite:///{tracking_db.resolve()}"
+    mlflow.set_tracking_uri(tracking_uri)
+    client = MlflowClient(tracking_uri=tracking_uri)
+    experiment_name = "sn34_dino_frozen_probe"
+    experiment = client.get_experiment_by_name(experiment_name)
+    if experiment is None:
+        client.create_experiment(experiment_name, artifact_location=artifact_root.resolve().as_uri())
+    mlflow.set_experiment(experiment_name)
     run = mlflow.start_run()
     mlflow.log_params(params)
     return mlflow, run
