@@ -1,11 +1,11 @@
 {
   "drop_exact_duplicates": true,
   "drop_phash_duplicates": false,
-  "exact_duplicate_rows": 731,
+  "exact_duplicate_rows": 1490,
   "missing_phash": 1,
   "output": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_deduped.parquet",
-  "output_rows": 12127,
-  "phash_duplicate_rows": 761,
-  "rows": 12502,
+  "output_rows": 29927,
+  "phash_duplicate_rows": 3116,
+  "rows": 30727,
   "status": "pass"
 }

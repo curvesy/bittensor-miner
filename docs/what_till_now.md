@@ -768,3 +768,192 @@ Remaining Block A items:
 Block A is otherwise complete enough to move into broader candidate data work.
 
 The proof DINO package is still not mainnet-ready because the synthetic coverage gate blocks serious training and push.
+
+## 18. Block B Candidate Data Completed
+
+The old synthetic coverage blocker has been resolved for candidate training.
+
+Strict candidate cache:
+
+- Manifest: `sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_strict_deduped.parquet`
+- Report: `sn34_discriminator/artifacts/reports/block_b_strict_coverage_gate.json`
+- Manifest sha256: `492b3941c4142173d1dd33380d627d76301cf0264dd96a070df866cb5fe9a72c`
+- Rows: `28883`
+- Real: `14504`
+- Pure synthetic: `13281`
+- Semisynthetic/hard: `1098`
+- Synthetic generator families: `43`
+- GAS-Station weeks: `2`
+- Status: `pass`
+
+Candidate training split:
+
+- Manifest: `sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits.parquet`
+- Report: `sn34_discriminator/artifacts/reports/block_b_candidate_image_splits.json`
+- Manifest sha256: `11e1648b69b5732f31e330fa00a7a02359141e07d8610a6b24c5b6b0fc470b0e`
+- Rows: `10000`
+- Train: `3500` real and `3500` positive
+- Validation: `750` real and `750` positive
+- Calibration: `750` real and `750` positive
+- Real total: `5000`
+- Pure synthetic total: `4638`
+- Semisynthetic total: `362`
+- Cross-split SHA256 leakage: `0`
+- Cross-split pHash leakage: `0`
+- Status: `pass`
+
+This split is now the reproducible Block B baseline. It is large enough for meaningful candidate comparison and calibration. It is not the final full-data training set.
+
+## 19. First Block B DINOv3-B Candidate Baseline Completed
+
+Run:
+
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/`
+
+Backbone:
+
+- `facebook/dinov3-vitb16-pretrain-lvd1689m`
+
+Training setup:
+
+- frozen DINOv3-B probe
+- one epoch
+- batch size `16`
+- LR `1e-3`
+- weight decay `1e-4`
+- CUDA
+
+Validation result:
+
+- Accuracy: `0.931333`
+- MCC: `0.862674`
+- Brier: `0.052061`
+- ECE: `0.036337`
+- SN34: `0.776598`
+- Real FPR: `0.066667`
+- Synthetic FNR: `0.070667`
+- Semisynthetic FNR: `0.272727`
+
+Calibration result:
+
+- Before calibration SN34: `0.773981`
+- After calibration SN34: `0.777748`
+- Before calibration Brier: `0.052331`
+- After calibration Brier: `0.051262`
+- Before calibration ECE: `0.027109`
+- After calibration ECE: `0.012908`
+- Temperature: `0.753645`
+- Bias: `[0.0448675, -0.0448675]`
+
+Artifacts:
+
+- Head: `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/frozen_probe_head.safetensors`
+- Head sha256: `f2e157d7b669766bb76061fda061583c68e5c9ebb13910637d377f348c3397d5`
+- Calibrator: `sn34_discriminator/artifacts/calibration/frozen_probe_dinov3_b_block_b_candidate_calibrator.safetensors`
+- Calibrator sha256: `735b58940d0fc5b3619301b7937b3eb12d0e53f3fa824f27c859902b0a9f07b0`
+- Train report: `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/train_report.json`
+- Eval report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_b_block_b_candidate_eval_report.json`
+- Calibration report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_b_block_b_candidate_calibration.json`
+- Failure parquet: `sn34_discriminator/artifacts/benchmarks/frozen_probe_dinov3_b_block_b_candidate_failures.parquet`
+- Failure buckets: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_b_block_b_candidate_failure_buckets.json`
+
+Interpretation:
+
+- The model path is real and now trained on broader candidate data.
+- The score is much more realistic than the proof run because the data is no longer narrow.
+- Calibration is useful: it improved Brier, ECE, and SN34 without reducing accuracy.
+- Semisynthetic/hard cases are currently the clearest weakness.
+- This is not push-ready and should not be treated as mainnet evidence.
+
+Failure-bucket result:
+
+- Total failures: `103`
+- False-negative synthetic: `53`
+- False-positive real: `50`
+- GAS-Station synthetic misses: `18`
+- Face-swap semisynthetic misses: `12`
+- FaceDisguiseDatabase real false positives: `11`
+
+This means the next training iteration should focus on replay and augmentation for GAS-Station, face-swap/FakeClue-style semisynthetic cases, and real face/disguise images.
+
+## 20. Current Next Work
+
+Immediate next work:
+
+1. Run failure-bucket analysis from `frozen_probe_dinov3_b_block_b_candidate_failures.parquet`.
+2. Add or enforce image-size safety to avoid huge-image training warnings.
+3. Train a stronger DINOv3-B candidate with hard-bucket weighting, more epochs, or token-ranked/MAC pooling.
+4. Train DINOv3-L frozen baseline if local GPU memory allows, otherwise defer DINOv3-L to rented GPU.
+5. Compare candidates by SN34, Brier, MCC, ECE, semisynthetic FNR, and per-generator misses.
+6. Package only a candidate worth testing, then run import validation, offline fp32/bf16 tests, logit parity, GASBench debug, GASBench small, and GAS-Station-only.
+7. Continue research/training locally before any testnet week.
+8. Mainnet remains out of scope until the full no-rush pipeline is tested.
+
+## 21. First Block B DINOv3-L Candidate Baseline Completed
+
+Run:
+
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/`
+
+Backbone:
+
+- `facebook/dinov3-vitl16-pretrain-lvd1689m`
+
+Training setup:
+
+- frozen DINOv3-L probe
+- one epoch
+- batch size `4`
+- LR `1e-3`
+- weight decay `1e-4`
+- CUDA
+
+Validation result:
+
+- Accuracy: `0.941333`
+- MCC: `0.883374`
+- Brier: `0.042028`
+- ECE: `0.017140`
+- SN34: `0.817339`
+- Real FPR: `0.038667`
+- Synthetic FNR: `0.078667`
+- Semisynthetic FNR: `0.250000`
+
+Calibration result:
+
+- Before calibration SN34: `0.810191`
+- After calibration SN34: `0.811417`
+- Before calibration Brier: `0.044282`
+- After calibration Brier: `0.043274`
+- Before calibration ECE: `0.020335`
+- After calibration ECE: `0.017111`
+- Temperature: `0.965020`
+- Bias: `[-0.2295103, 0.2295104]`
+
+Artifacts:
+
+- Head: `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/frozen_probe_head.safetensors`
+- Head sha256: `83d3a5b5d0874931442c303513ae77363c9fbebded789a677e072f62169e0ce4`
+- Calibrator: `sn34_discriminator/artifacts/calibration/frozen_probe_dinov3_l_block_b_candidate_calibrator.safetensors`
+- Calibrator sha256: `f5d8c00352bba59e6c6d9ff7a1cb637ec7293f40ec440c5d544c8fdce2f247c4`
+- Train report: `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/train_report.json`
+- Eval report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_eval_report.json`
+- Calibration report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_calibration.json`
+- Failure parquet: `sn34_discriminator/artifacts/benchmarks/frozen_probe_dinov3_l_block_b_candidate_failures.parquet`
+- Failure buckets: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_failure_buckets.json`
+
+Comparison:
+
+- DINOv3-B Block B validation SN34: `0.776598`
+- DINOv3-L Block B validation SN34: `0.817339`
+- DINOv3-L is the current best local Block B baseline.
+- DINOv3-L reduced false positives from `50` to `29`.
+- DINOv3-L still misses GAS-Station, face-swap, and some hard synthetic families.
+
+Current next work after DINOv3-L:
+
+1. Add a size-safety filter for very large images.
+2. Build hard-bucket sampling around GAS-Station misses, face-swap misses, and real false positives.
+3. Train DINOv3-L second candidate with hard-bucket weighting or more epochs.
+4. Add token-ranked/MAC pooling and compare against the simple frozen probe.
+5. Package only the best candidate after it beats this baseline and survives calibration.

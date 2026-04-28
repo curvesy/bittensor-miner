@@ -1,0 +1,45 @@
+{
+  "after": {
+    "accuracy": 0.928,
+    "balanced_accuracy": 0.928,
+    "binary_cross_entropy": 0.17082027524701845,
+    "brier": 0.051262325542594016,
+    "ece": 0.012908177830247535,
+    "fn": 57,
+    "fp": 51,
+    "mcc": 0.8560273933148861,
+    "real_fpr": 0.068,
+    "semisynthetic_fnr": null,
+    "sn34_score": 0.7777478282259314,
+    "synthetic_fnr": 0.076,
+    "tn": 699,
+    "total": 1500,
+    "tp": 693
+  },
+  "before": {
+    "accuracy": 0.928,
+    "balanced_accuracy": 0.9279999999999999,
+    "binary_cross_entropy": 0.17870132585052556,
+    "brier": 0.052330522650552304,
+    "ece": 0.027108782279377023,
+    "fn": 52,
+    "fp": 56,
+    "mcc": 0.8560121744819451,
+    "real_fpr": 0.07466666666666667,
+    "semisynthetic_fnr": null,
+    "sn34_score": 0.7739807151656636,
+    "synthetic_fnr": 0.06933333333333333,
+    "tn": 694,
+    "total": 1500,
+    "tp": 698
+  },
+  "bias": [
+    0.04486751928925514,
+    -0.04486750438809395
+  ],
+  "brier_weight": 0.05,
+  "calibration_safetensors": "sn34_discriminator/artifacts/calibration/frozen_probe_dinov3_b_block_b_candidate_calibrator.safetensors",
+  "status": "pass",
+  "temperature": 0.7536449432373047,
+  "use_bias": true
+}

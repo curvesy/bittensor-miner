@@ -1,59 +1,59 @@
 {
-  "allowed_use": "data_build_only",
-  "block_push": true,
-  "block_serious_training": true,
+  "allowed_use": "candidate_training",
+  "block_push": false,
+  "block_serious_training": false,
   "by_dataset_top": {
     "47-plant-species": 100,
+    "60k-car": 1753,
+    "Aslan-mingye-OCR-Quality": 706,
     "Dalle-3-1M": 100,
+    "FDDB_Dataset": 1892,
+    "FaceDisguiseDatabase-image": 1998,
+    "Mandrillus-Face": 2000,
     "Midjourneyv5-5K": 1092,
+    "OpenScene": 100,
     "SFHQ-part1": 100,
     "SFHQ-part2": 100,
-    "SFHQ-part3": 100,
     "SFHQ-part4": 100,
+    "Shooter-real": 643,
+    "SoloFace": 1943,
     "Synthetic-Dog-Images": 2000,
     "Synthetic-Images-Fire-Scenario": 600,
     "afhq": 100,
-    "animal-10": 100,
     "animal-90": 100,
     "bananamark-dataset": 137,
-    "birds-525-species": 100,
     "caltech-256": 100,
     "celeb-a-hq": 100,
     "cosyn-400k": 100,
     "cub-200-2011": 100,
-    "dtd-textures": 100,
-    "eidon-image": 100,
     "face-swap": 999,
-    "fairface": 100,
-    "fakeclue-fake-chameleon": 100,
-    "fakeclue-fake-doc": 100,
-    "fakeclue-fake-genimage": 100,
-    "fakeclue-fake-satellite": 100,
-    "fakeclue-real-genimage": 100,
     "flickr30k": 1000,
+    "gasstation-generated-images": 6725,
+    "large-receipt-image-dataset-SRD": 198,
     "pica-100k": 186,
-    "synthetic-dataset": 500
+    "synthetic-dataset": 500,
+    "text-to-image-2m": 100
   },
   "by_media_type": {
-    "real": 4391,
+    "real": 15524,
     "semisynthetic": 1099,
-    "synthetic": 6637
+    "synthetic": 13304
   },
   "checks": {
     "gasstation_weeks": {
-      "actual": 1,
+      "actual": 2,
       "minimum": 2,
-      "pass": false
+      "pass": true
     },
     "pure_synthetic_images": {
-      "actual": 6637,
+      "actual": 13304,
       "minimum": 5000,
       "pass": true
     },
     "real_images": {
-      "actual": 4391,
+      "actual": 15524,
       "minimum": 5000,
-      "pass": false
+      "pass": true
     },
     "semisynthetic_or_hard_images": {
       "actual": 1099,
@@ -61,11 +61,11 @@
       "pass": true
     },
     "synthetic_generator_families": {
-      "actual": 39,
+      "actual": 43,
       "minimum": 5,
       "pass": true
     }
   },
-  "rows": 12127,
-  "status": "fail"
+  "rows": 29927,
+  "status": "pass"
 }

@@ -1,0 +1,864 @@
+{
+  "by_dataset": [
+    {
+      "avg_confidence": 0.6535984595409698,
+      "avg_p_synthetic": 0.3464015404590302,
+      "dataset_name": "gasstation-generated-images",
+      "failures": 18,
+      "false_negative_synthetic": 18,
+      "false_positive_real": 0,
+      "max_confidence": 0.9734920989722013
+    },
+    {
+      "avg_confidence": 0.7600830954809984,
+      "avg_p_synthetic": 0.23991690451900163,
+      "dataset_name": "face-swap",
+      "failures": 12,
+      "false_negative_synthetic": 12,
+      "false_positive_real": 0,
+      "max_confidence": 0.9024399966001511
+    },
+    {
+      "avg_confidence": 0.6873902136629279,
+      "avg_p_synthetic": 0.6873902136629279,
+      "dataset_name": "FaceDisguiseDatabase-image",
+      "failures": 11,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 11,
+      "max_confidence": 0.9247273802757263
+    },
+    {
+      "avg_confidence": 0.5963835790753365,
+      "avg_p_synthetic": 0.40361642092466354,
+      "dataset_name": "Midjourneyv5-5K",
+      "failures": 4,
+      "false_negative_synthetic": 4,
+      "false_positive_real": 0,
+      "max_confidence": 0.7638562321662903
+    },
+    {
+      "avg_confidence": 0.7450414175788561,
+      "avg_p_synthetic": 0.25495858242114383,
+      "dataset_name": "fakeclue-fake-satellite",
+      "failures": 3,
+      "false_negative_synthetic": 3,
+      "false_positive_real": 0,
+      "max_confidence": 0.885315515100956
+    },
+    {
+      "avg_confidence": 0.6816427310307821,
+      "avg_p_synthetic": 0.6816427310307821,
+      "dataset_name": "large-receipt-image-dataset-SRD",
+      "failures": 3,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 3,
+      "max_confidence": 0.8725661039352417
+    },
+    {
+      "avg_confidence": 0.6864895323912302,
+      "avg_p_synthetic": 0.3135104676087697,
+      "dataset_name": "synthetic-dataset",
+      "failures": 3,
+      "false_negative_synthetic": 3,
+      "false_positive_real": 0,
+      "max_confidence": 0.8583560585975647
+    },
+    {
+      "avg_confidence": 0.7765176047881445,
+      "avg_p_synthetic": 0.22348239521185556,
+      "dataset_name": "fakeclue-fake-genimage",
+      "failures": 3,
+      "false_negative_synthetic": 3,
+      "false_positive_real": 0,
+      "max_confidence": 0.8566929847002029
+    },
+    {
+      "avg_confidence": 0.6776054898897806,
+      "avg_p_synthetic": 0.6776054898897806,
+      "dataset_name": "wikiart",
+      "failures": 3,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 3,
+      "max_confidence": 0.7719316482543945
+    },
+    {
+      "avg_confidence": 0.6177557309468588,
+      "avg_p_synthetic": 0.6177557309468588,
+      "dataset_name": "fakeclue-real-ffpp",
+      "failures": 3,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 3,
+      "max_confidence": 0.6742746829986572
+    },
+    {
+      "avg_confidence": 0.7776700854301453,
+      "avg_p_synthetic": 0.7776700854301453,
+      "dataset_name": "flickr30k",
+      "failures": 2,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 2,
+      "max_confidence": 0.9639071226119995
+    },
+    {
+      "avg_confidence": 0.764947772026062,
+      "avg_p_synthetic": 0.764947772026062,
+      "dataset_name": "retrievatar",
+      "failures": 2,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 2,
+      "max_confidence": 0.9041500091552734
+    },
+    {
+      "avg_confidence": 0.7695100605487823,
+      "avg_p_synthetic": 0.7695100605487823,
+      "dataset_name": "open-image-v7",
+      "failures": 2,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 2,
+      "max_confidence": 0.8906429409980774
+    },
+    {
+      "avg_confidence": 0.7327893972396851,
+      "avg_p_synthetic": 0.7327893972396851,
+      "dataset_name": "60k-car",
+      "failures": 2,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 2,
+      "max_confidence": 0.840649425983429
+    },
+    {
+      "avg_confidence": 0.7290843725204468,
+      "avg_p_synthetic": 0.7290843725204468,
+      "dataset_name": "afhq",
+      "failures": 2,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 2,
+      "max_confidence": 0.8338353037834167
+    }
+  ],
+  "by_failure_type": [
+    {
+      "avg_confidence": 0.6934478707822427,
+      "avg_p_synthetic": 0.3065521292177574,
+      "failure_type": "false_negative_synthetic",
+      "failures": 53,
+      "false_negative_synthetic": 53,
+      "false_positive_real": 0,
+      "max_confidence": 0.9734920989722013
+    },
+    {
+      "avg_confidence": 0.6749110007286072,
+      "avg_p_synthetic": 0.6749110007286072,
+      "failure_type": "false_positive_real",
+      "failures": 50,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 50,
+      "max_confidence": 0.9639071226119995
+    }
+  ],
+  "by_generator_model": [
+    {
+      "avg_confidence": 0.6749110007286072,
+      "avg_p_synthetic": 0.6749110007286072,
+      "failures": 50,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 50,
+      "generator_model": "unknown",
+      "max_confidence": 0.9639071226119995
+    },
+    {
+      "avg_confidence": 0.7600830954809984,
+      "avg_p_synthetic": 0.23991690451900163,
+      "failures": 12,
+      "false_negative_synthetic": 12,
+      "false_positive_real": 0,
+      "generator_model": "face-swap",
+      "max_confidence": 0.9024399966001511
+    },
+    {
+      "avg_confidence": 0.6535872944763729,
+      "avg_p_synthetic": 0.34641270552362713,
+      "failures": 7,
+      "false_negative_synthetic": 7,
+      "false_positive_real": 0,
+      "generator_model": "unknown",
+      "max_confidence": 0.8563801050186157
+    },
+    {
+      "avg_confidence": 0.6635198321193456,
+      "avg_p_synthetic": 0.3364801678806543,
+      "failures": 5,
+      "false_negative_synthetic": 5,
+      "false_positive_real": 0,
+      "generator_model": "Flux.2",
+      "max_confidence": 0.9734920989722013
+    },
+    {
+      "avg_confidence": 0.5963835790753365,
+      "avg_p_synthetic": 0.40361642092466354,
+      "failures": 4,
+      "false_negative_synthetic": 4,
+      "false_positive_real": 0,
+      "generator_model": "Midjourneyv5-5K",
+      "max_confidence": 0.7638562321662903
+    },
+    {
+      "avg_confidence": 0.7450414175788561,
+      "avg_p_synthetic": 0.25495858242114383,
+      "failures": 3,
+      "false_negative_synthetic": 3,
+      "false_positive_real": 0,
+      "generator_model": "fakeclue-fake-satellite",
+      "max_confidence": 0.885315515100956
+    },
+    {
+      "avg_confidence": 0.6864895323912302,
+      "avg_p_synthetic": 0.3135104676087697,
+      "failures": 3,
+      "false_negative_synthetic": 3,
+      "false_positive_real": 0,
+      "generator_model": "synthetic-dataset",
+      "max_confidence": 0.8583560585975647
+    },
+    {
+      "avg_confidence": 0.7765176047881445,
+      "avg_p_synthetic": 0.22348239521185556,
+      "failures": 3,
+      "false_negative_synthetic": 3,
+      "false_positive_real": 0,
+      "generator_model": "fakeclue-fake-genimage",
+      "max_confidence": 0.8566929847002029
+    },
+    {
+      "avg_confidence": 0.7077082954347134,
+      "avg_p_synthetic": 0.29229170456528664,
+      "failures": 2,
+      "false_negative_synthetic": 2,
+      "false_positive_real": 0,
+      "generator_model": "runwayml/stable-diffusion-v1-5-midjourney-v6",
+      "max_confidence": 0.8768677040934563
+    },
+    {
+      "avg_confidence": 0.6996121257543564,
+      "avg_p_synthetic": 0.3003878742456436,
+      "failures": 2,
+      "false_negative_synthetic": 2,
+      "false_positive_real": 0,
+      "generator_model": "SFHQ-part4",
+      "max_confidence": 0.7795899212360382
+    },
+    {
+      "avg_confidence": 0.6140684932470322,
+      "avg_p_synthetic": 0.38593150675296783,
+      "failures": 2,
+      "false_negative_synthetic": 2,
+      "false_positive_real": 0,
+      "generator_model": "fakeclue-fake-doc",
+      "max_confidence": 0.699741929769516
+    },
+    {
+      "avg_confidence": 0.9404558502137661,
+      "avg_p_synthetic": 0.0595441497862339,
+      "failures": 1,
+      "false_negative_synthetic": 1,
+      "false_positive_real": 0,
+      "generator_model": "nano-banana-150k",
+      "max_confidence": 0.9404558502137661
+    },
+    {
+      "avg_confidence": 0.9082565829157829,
+      "avg_p_synthetic": 0.09174341708421707,
+      "failures": 1,
+      "false_negative_synthetic": 1,
+      "false_positive_real": 0,
+      "generator_model": "journeydb",
+      "max_confidence": 0.9082565829157829
+    },
+    {
+      "avg_confidence": 0.7031965255737305,
+      "avg_p_synthetic": 0.29680347442626953,
+      "failures": 1,
+      "false_negative_synthetic": 1,
+      "false_positive_real": 0,
+      "generator_model": "deepseek-ai/Janus-Pro-7B",
+      "max_confidence": 0.7031965255737305
+    },
+    {
+      "avg_confidence": 0.64081209897995,
+      "avg_p_synthetic": 0.35918790102005005,
+      "failures": 1,
+      "false_negative_synthetic": 1,
+      "false_positive_real": 0,
+      "generator_model": "SFHQ-part1",
+      "max_confidence": 0.64081209897995
+    }
+  ],
+  "by_iso_week": [
+    {
+      "avg_confidence": 0.6909825284253148,
+      "avg_p_synthetic": 0.5147951194906936,
+      "failures": 85,
+      "false_negative_synthetic": 35,
+      "false_positive_real": 50,
+      "iso_week": "unknown",
+      "max_confidence": 0.9639071226119995
+    },
+    {
+      "avg_confidence": 0.6535984595409698,
+      "avg_p_synthetic": 0.3464015404590302,
+      "failures": 18,
+      "false_negative_synthetic": 18,
+      "false_positive_real": 0,
+      "iso_week": "2026W15",
+      "max_confidence": 0.9734920989722013
+    }
+  ],
+  "by_media_type": [
+    {
+      "avg_confidence": 0.6749110007286072,
+      "avg_p_synthetic": 0.6749110007286072,
+      "failures": 50,
+      "false_negative_synthetic": 0,
+      "false_positive_real": 50,
+      "max_confidence": 0.9639071226119995,
+      "media_type": "real"
+    },
+    {
+      "avg_confidence": 0.6739448781874848,
+      "avg_p_synthetic": 0.32605512181251517,
+      "failures": 41,
+      "false_negative_synthetic": 41,
+      "false_positive_real": 0,
+      "max_confidence": 0.9734920989722013,
+      "media_type": "synthetic"
+    },
+    {
+      "avg_confidence": 0.7600830954809984,
+      "avg_p_synthetic": 0.23991690451900163,
+      "failures": 12,
+      "false_negative_synthetic": 12,
+      "false_positive_real": 0,
+      "max_confidence": 0.9024399966001511,
+      "media_type": "semisynthetic"
+    }
+  ],
+  "failure_rows": 103,
+  "failures_parquet": "sn34_discriminator/artifacts/benchmarks/frozen_probe_dinov3_b_block_b_candidate_failures.parquet",
+  "next_actions": [
+    "Prioritize buckets with high failure count and high confidence before tuning architecture.",
+    "For false-positive real buckets, add more real replay from the same domain and lower overconfident synthetic bias.",
+    "For false-negative synthetic buckets, add generator-family hard negatives and distortion variants.",
+    "For semisynthetic misses, oversample hard semisynthetic data and inspect whether face-swap/FakeClue classes are underrepresented."
+  ],
+  "overconfident_false_negative_synthetic": [
+    {
+      "confidence": 0.9734920989722013,
+      "dataset_name": "gasstation-generated-images",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "Flux.2",
+      "iso_week": "2026W15",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.026507901027798653,
+      "predicted": 0,
+      "sample_id": "gasstation-generated-images:2026W15:img_002446"
+    },
+    {
+      "confidence": 0.9404558502137661,
+      "dataset_name": "nano-banana-150k",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "nano-banana-150k",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.0595441497862339,
+      "predicted": 0,
+      "sample_id": "nano-banana-150k:img_000027"
+    },
+    {
+      "confidence": 0.9082565829157829,
+      "dataset_name": "journeydb",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "journeydb",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.09174341708421707,
+      "predicted": 0,
+      "sample_id": "journeydb:img_000036"
+    },
+    {
+      "confidence": 0.9024399966001511,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.09756000339984894,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000831"
+    },
+    {
+      "confidence": 0.8930348306894302,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.10696516931056976,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000634"
+    },
+    {
+      "confidence": 0.885315515100956,
+      "dataset_name": "fakeclue-fake-satellite",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "fakeclue-fake-satellite",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.11468448489904404,
+      "predicted": 0,
+      "sample_id": "fakeclue-fake-satellite:img_000040"
+    },
+    {
+      "confidence": 0.8768677040934563,
+      "dataset_name": "gasstation-generated-images",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "runwayml/stable-diffusion-v1-5-midjourney-v6",
+      "iso_week": "2026W15",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.12313229590654373,
+      "predicted": 0,
+      "sample_id": "gasstation-generated-images:2026W15:img_002772"
+    },
+    {
+      "confidence": 0.8583560585975647,
+      "dataset_name": "synthetic-dataset",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "synthetic-dataset",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.1416439414024353,
+      "predicted": 0,
+      "sample_id": "synthetic-dataset:img_000202"
+    },
+    {
+      "confidence": 0.8566929847002029,
+      "dataset_name": "fakeclue-fake-genimage",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "fakeclue-fake-genimage",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.14330701529979706,
+      "predicted": 0,
+      "sample_id": "fakeclue-fake-genimage:img_000006"
+    },
+    {
+      "confidence": 0.8563801050186157,
+      "dataset_name": "gasstation-generated-images",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "unknown",
+      "iso_week": "2026W15",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.14361989498138428,
+      "predicted": 0,
+      "sample_id": "gasstation-generated-images:2026W15:img_006250"
+    },
+    {
+      "confidence": 0.8521761894226074,
+      "dataset_name": "fakeclue-fake-genimage",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "fakeclue-fake-genimage",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.14782381057739258,
+      "predicted": 0,
+      "sample_id": "fakeclue-fake-genimage:img_000048"
+    },
+    {
+      "confidence": 0.845634788274765,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.15436521172523499,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000770"
+    },
+    {
+      "confidence": 0.8243603259325027,
+      "dataset_name": "fakeclue-fake-satellite",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "fakeclue-fake-satellite",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.17563967406749725,
+      "predicted": 0,
+      "sample_id": "fakeclue-fake-satellite:img_000013"
+    },
+    {
+      "confidence": 0.7860940247774124,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.21390597522258759,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000833"
+    },
+    {
+      "confidence": 0.7795899212360382,
+      "dataset_name": "SFHQ-part4",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "SFHQ-part4",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "synthetic",
+      "p_synthetic": 0.2204100787639618,
+      "predicted": 0,
+      "sample_id": "SFHQ-part4:img_000067"
+    }
+  ],
+  "overconfident_false_positive_real": [
+    {
+      "confidence": 0.9639071226119995,
+      "dataset_name": "flickr30k",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.9639071226119995,
+      "predicted": 1,
+      "sample_id": "flickr30k:img_000286"
+    },
+    {
+      "confidence": 0.9612586498260498,
+      "dataset_name": "celeb-a-hq",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.9612586498260498,
+      "predicted": 1,
+      "sample_id": "celeb-a-hq:img_000080"
+    },
+    {
+      "confidence": 0.9247273802757263,
+      "dataset_name": "FaceDisguiseDatabase-image",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.9247273802757263,
+      "predicted": 1,
+      "sample_id": "FaceDisguiseDatabase-image:img_000163"
+    },
+    {
+      "confidence": 0.9041500091552734,
+      "dataset_name": "retrievatar",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.9041500091552734,
+      "predicted": 1,
+      "sample_id": "retrievatar:img_000008"
+    },
+    {
+      "confidence": 0.8906429409980774,
+      "dataset_name": "open-image-v7",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.8906429409980774,
+      "predicted": 1,
+      "sample_id": "open-image-v7:img_000028"
+    },
+    {
+      "confidence": 0.8725661039352417,
+      "dataset_name": "large-receipt-image-dataset-SRD",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.8725661039352417,
+      "predicted": 1,
+      "sample_id": "large-receipt-image-dataset-SRD:img_000023"
+    },
+    {
+      "confidence": 0.840649425983429,
+      "dataset_name": "60k-car",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.840649425983429,
+      "predicted": 1,
+      "sample_id": "60k-car:img_000582"
+    },
+    {
+      "confidence": 0.8338353037834167,
+      "dataset_name": "afhq",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.8338353037834167,
+      "predicted": 1,
+      "sample_id": "afhq:img_000089"
+    },
+    {
+      "confidence": 0.8006830215454102,
+      "dataset_name": "FaceDisguiseDatabase-image",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.8006830215454102,
+      "predicted": 1,
+      "sample_id": "FaceDisguiseDatabase-image:img_000733"
+    },
+    {
+      "confidence": 0.7803311347961426,
+      "dataset_name": "FaceDisguiseDatabase-image",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.7803311347961426,
+      "predicted": 1,
+      "sample_id": "FaceDisguiseDatabase-image:img_000654"
+    },
+    {
+      "confidence": 0.7719316482543945,
+      "dataset_name": "wikiart",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.7719316482543945,
+      "predicted": 1,
+      "sample_id": "wikiart:img_000057"
+    },
+    {
+      "confidence": 0.7534012198448181,
+      "dataset_name": "caltech-101",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.7534012198448181,
+      "predicted": 1,
+      "sample_id": "caltech-101:img_000056"
+    },
+    {
+      "confidence": 0.7435040473937988,
+      "dataset_name": "fashionpedia",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.7435040473937988,
+      "predicted": 1,
+      "sample_id": "fashionpedia:img_000038"
+    },
+    {
+      "confidence": 0.727922260761261,
+      "dataset_name": "animal-90",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.727922260761261,
+      "predicted": 1,
+      "sample_id": "animal-90:img_000020"
+    },
+    {
+      "confidence": 0.7078248262405396,
+      "dataset_name": "FaceDisguiseDatabase-image",
+      "failure_type": "false_positive_real",
+      "generator_model": "unknown",
+      "iso_week": "unknown",
+      "label": 0,
+      "media_type": "real",
+      "p_synthetic": 0.7078248262405396,
+      "predicted": 1,
+      "sample_id": "FaceDisguiseDatabase-image:img_001224"
+    }
+  ],
+  "semisynthetic_failures": [
+    {
+      "confidence": 0.9024399966001511,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.09756000339984894,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000831"
+    },
+    {
+      "confidence": 0.8930348306894302,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.10696516931056976,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000634"
+    },
+    {
+      "confidence": 0.845634788274765,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.15436521172523499,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000770"
+    },
+    {
+      "confidence": 0.7860940247774124,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.21390597522258759,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000833"
+    },
+    {
+      "confidence": 0.7766580283641815,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.22334197163581848,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000838"
+    },
+    {
+      "confidence": 0.7509559988975525,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.2490440011024475,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000619"
+    },
+    {
+      "confidence": 0.7504306137561798,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.2495693862438202,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000045"
+    },
+    {
+      "confidence": 0.7320239245891571,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.2679760754108429,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000152"
+    },
+    {
+      "confidence": 0.7256307303905487,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.2743692696094513,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000626"
+    },
+    {
+      "confidence": 0.7236838936805725,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.2763161063194275,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000688"
+    },
+    {
+      "confidence": 0.7037695050239563,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.2962304949760437,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000560"
+    },
+    {
+      "confidence": 0.5306408107280731,
+      "dataset_name": "face-swap",
+      "failure_type": "false_negative_synthetic",
+      "generator_model": "face-swap",
+      "iso_week": "unknown",
+      "label": 1,
+      "media_type": "semisynthetic",
+      "p_synthetic": 0.4693591892719269,
+      "predicted": 0,
+      "sample_id": "face-swap:img_000405"
+    }
+  ],
+  "status": "pass"
+}

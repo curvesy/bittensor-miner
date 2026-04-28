@@ -1,0 +1,45 @@
+{
+  "after": {
+    "accuracy": 0.9386666666666666,
+    "balanced_accuracy": 0.9386666666666668,
+    "binary_cross_entropy": 0.14670932920214824,
+    "brier": 0.043273951007195964,
+    "ece": 0.017111280333614913,
+    "fn": 54,
+    "fp": 38,
+    "mcc": 0.8775330435777567,
+    "real_fpr": 0.050666666666666665,
+    "semisynthetic_fnr": null,
+    "sn34_score": 0.8114172425182968,
+    "synthetic_fnr": 0.072,
+    "tn": 712,
+    "total": 1500,
+    "tp": 696
+  },
+  "before": {
+    "accuracy": 0.9426666666666667,
+    "balanced_accuracy": 0.9426666666666668,
+    "binary_cross_entropy": 0.15101791155161334,
+    "brier": 0.0442823929685998,
+    "ece": 0.020334676168028316,
+    "fn": 63,
+    "fp": 23,
+    "mcc": 0.886595166624086,
+    "real_fpr": 0.030666666666666665,
+    "semisynthetic_fnr": null,
+    "sn34_score": 0.8101912391747087,
+    "synthetic_fnr": 0.084,
+    "tn": 727,
+    "total": 1500,
+    "tp": 687
+  },
+  "bias": [
+    -0.22951030731201172,
+    0.2295103669166565
+  ],
+  "brier_weight": 0.05,
+  "calibration_safetensors": "sn34_discriminator/artifacts/calibration/frozen_probe_dinov3_l_block_b_candidate_calibrator.safetensors",
+  "status": "pass",
+  "temperature": 0.9650197625160217,
+  "use_bias": true
+}

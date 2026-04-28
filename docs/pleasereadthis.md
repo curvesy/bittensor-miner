@@ -133,7 +133,7 @@ Purpose:
 
 This is not a real DINO model and must not be pushed.
 
-## 6. Package Tooling Done But Needs Hardening
+## 6. Package Tooling Hardened
 
 Implemented:
 
@@ -152,15 +152,19 @@ Implemented scripts:
 - `sn34_discriminator/scripts/preflight_image.sh`
 - `sn34_discriminator/scripts/run_gasbench_image.sh`
 
-Still needs hardening before serious package work:
+Hardened and verified:
 
 - Fresh import per offline test.
 - Socket/network blocking during offline package test.
 - bf16 and fp32 no-NaN/no-Inf paths.
-- Golden-logits regression.
+- Golden-logits regression support.
 - Logit parity fields: max_abs_diff, mean_abs_diff, prediction_agreement, dtype, tolerance, status.
-- LoRA-merge parity case.
 - DINO package offline-weight path.
+- Strict import validation before zip.
+
+Still pending:
+
+- LoRA-merge parity waits until there is a real LoRA candidate.
 
 ## 7. GASBench Debug Proved
 
@@ -299,36 +303,44 @@ Limitation:
 - This run is proof-only because data coverage is too narrow.
 - It must not be used as mainnet push evidence.
 
-## 11. Synthetic Coverage Gate
+## 11. Block B Candidate Data Gate
 
-This gate blocks serious training and push until data breadth is good enough.
+This gate used to block serious training. It now passes for candidate training.
 
-Current gate report:
+Strict candidate cache report:
 
-- `sn34_discriminator/artifacts/reports/synthetic_coverage_gate.json`
+- `sn34_discriminator/artifacts/reports/block_b_strict_coverage_gate.json`
 
 Current status:
 
-- `fail_for_serious_training`
-- allowed use: `local_pipeline_proof_only`
-- block mainnet push: `true`
-- block serious DINOv3-L training: `true`
+- `pass`
+- allowed use: `candidate_training`
+- block serious training: `false`
+- block push: `false` by data coverage only
 
-Minimum before serious training:
+Strict deduped cache:
 
-- at least `5000` real images
-- at least `5000` pure synthetic images
-- at least `1000` semisynthetic or hard-case images
-- at least `5` synthetic generator families
-- at least `2` GAS-Station weeks when available
+- rows: `28883`
+- real: `14504`
+- pure synthetic: `13281`
+- semisynthetic/hard: `1098`
+- synthetic generator families: `43`
+- GAS-Station weeks: `2`
+- manifest: `sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_strict_deduped.parquet`
+- manifest sha256: `492b3941c4142173d1dd33380d627d76301cf0264dd96a070df866cb5fe9a72c`
 
-Better target before renting expensive GPU:
+Candidate split:
 
-- `25000` to `50000` real images
-- `25000` to `50000` pure synthetic images
-- `5000` to `10000` semisynthetic/hard-case images
-- `6` to `8` generator families
-- `4` GAS-Station weeks if available
+- rows: `10000`
+- train: `3500` real and `3500` positive
+- validation: `750` real and `750` positive
+- calibration: `750` real and `750` positive
+- real total: `5000`
+- synthetic total: `4638`
+- semisynthetic total: `362`
+- split leakage: `0` SHA256 overlap and `0` pHash overlap across train, validation, and calibration
+- manifest: `sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits.parquet`
+- manifest sha256: `11e1648b69b5732f31e330fa00a7a02359141e07d8610a6b24c5b6b0fc470b0e`
 
 Pure synthetic means fully AI-generated images, not edited real images.
 
@@ -348,6 +360,157 @@ Semisynthetic/hard-case sources are still useful but should not dominate:
 - `bitmind/face-swap`
 - `bitmind/FakeClue`
 - `Rapidata/bananamark-dataset`
+
+Remaining data improvement before expensive final GPU runs:
+
+- Increase GAS-Station weeks beyond `2` if new weeks become available.
+- Build larger optional full-data candidate splits after the model code path is stable.
+- Keep the current 10k split as the reproducible Block B baseline.
+
+## 11A. First Block B DINOv3-B Candidate Baseline
+
+Run:
+
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/`
+
+Backbone:
+
+- `facebook/dinov3-vitb16-pretrain-lvd1689m`
+
+Training:
+
+- frozen DINOv3-B probe
+- one epoch
+- batch size `16`
+- LR `1e-3`
+- weight decay `1e-4`
+- device: CUDA
+
+Validation metrics:
+
+- accuracy: `0.931333`
+- MCC: `0.862674`
+- Brier: `0.052061`
+- ECE: `0.036337`
+- SN34: `0.776598`
+- real FPR: `0.066667`
+- synthetic FNR: `0.070667`
+- semisynthetic FNR: `0.272727`
+
+Calibration split before calibration:
+
+- accuracy: `0.928000`
+- MCC: `0.856012`
+- Brier: `0.052331`
+- ECE: `0.027109`
+- SN34: `0.773981`
+
+Calibration split after calibration:
+
+- accuracy: `0.928000`
+- MCC: `0.856027`
+- Brier: `0.051262`
+- ECE: `0.012908`
+- SN34: `0.777748`
+- temperature: `0.753645`
+- bias: `[0.0448675, -0.0448675]`
+
+Artifacts:
+
+- head: `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/frozen_probe_head.safetensors`
+- head sha256: `f2e157d7b669766bb76061fda061583c68e5c9ebb13910637d377f348c3397d5`
+- calibrator: `sn34_discriminator/artifacts/calibration/frozen_probe_dinov3_b_block_b_candidate_calibrator.safetensors`
+- calibrator sha256: `735b58940d0fc5b3619301b7937b3eb12d0e53f3fa824f27c859902b0a9f07b0`
+- eval report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_b_block_b_candidate_eval_report.json`
+- calibration report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_b_block_b_candidate_calibration.json`
+- failures: `sn34_discriminator/artifacts/benchmarks/frozen_probe_dinov3_b_block_b_candidate_failures.parquet`
+- failure buckets: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_b_block_b_candidate_failure_buckets.json`
+
+Interpretation:
+
+- This is the first real candidate-data baseline.
+- The earlier proof DINO score was inflated by narrow data; this score is more believable.
+- Calibration is working because Brier and ECE improved without sacrificing accuracy.
+- Semisynthetic/hard cases are the main weakness.
+- This model is still not push-ready.
+
+Failure-bucket priorities:
+
+- GAS-Station false negatives: `18` misses, all synthetic, mostly week `2026W15`.
+- Face-swap semisynthetic false negatives: `12` misses.
+- FaceDisguiseDatabase false-positive real images: `11` misses.
+- Global false negatives: `53`.
+- Global false positives: `50`.
+
+Next training should target these buckets before adding exotic architecture.
+
+## 11B. First Block B DINOv3-L Candidate Baseline
+
+Run:
+
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/`
+
+Backbone:
+
+- `facebook/dinov3-vitl16-pretrain-lvd1689m`
+
+Training:
+
+- frozen DINOv3-L probe
+- one epoch
+- batch size `4`
+- LR `1e-3`
+- weight decay `1e-4`
+- device: CUDA
+
+Validation metrics:
+
+- accuracy: `0.941333`
+- MCC: `0.883374`
+- Brier: `0.042028`
+- ECE: `0.017140`
+- SN34: `0.817339`
+- real FPR: `0.038667`
+- synthetic FNR: `0.078667`
+- semisynthetic FNR: `0.250000`
+
+Calibration split before calibration:
+
+- accuracy: `0.942667`
+- MCC: `0.886595`
+- Brier: `0.044282`
+- ECE: `0.020335`
+- SN34: `0.810191`
+
+Calibration split after calibration:
+
+- accuracy: `0.938667`
+- MCC: `0.877533`
+- Brier: `0.043274`
+- ECE: `0.017111`
+- SN34: `0.811417`
+- temperature: `0.965020`
+- bias: `[-0.2295103, 0.2295104]`
+
+Artifacts:
+
+- head: `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/frozen_probe_head.safetensors`
+- head sha256: `83d3a5b5d0874931442c303513ae77363c9fbebded789a677e072f62169e0ce4`
+- calibrator: `sn34_discriminator/artifacts/calibration/frozen_probe_dinov3_l_block_b_candidate_calibrator.safetensors`
+- calibrator sha256: `f5d8c00352bba59e6c6d9ff7a1cb637ec7293f40ec440c5d544c8fdce2f247c4`
+- eval report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_eval_report.json`
+- calibration report: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_calibration.json`
+- failures: `sn34_discriminator/artifacts/benchmarks/frozen_probe_dinov3_l_block_b_candidate_failures.parquet`
+- failure buckets: `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_failure_buckets.json`
+
+Comparison against DINOv3-B:
+
+- DINOv3-B validation SN34: `0.776598`
+- DINOv3-L validation SN34: `0.817339`
+- DINOv3-L is the current best Block B frozen-probe baseline.
+- DINOv3-L reduced false positives from `50` to `29`.
+- DINOv3-L still has synthetic/GAS-Station and face-swap misses.
+- This is still not push-ready because it has not passed package preflight, GASBench small, GAS-Station-only, rollback policy, or testnet week.
 
 ## 12. What The Other Agent Said That Is Good
 
@@ -464,7 +627,7 @@ A15. Gate A passes only when package tests are fail-closed and sampler/leakage t
 
 ### Block B: Candidate Data Build
 
-Do this before expensive GPU rental.
+Status: completed for the first real candidate baseline.
 
 B1. Download and index more pure synthetic sources.
 
@@ -492,6 +655,13 @@ B12. Run synthetic coverage gate.
 
 B13. Gate B passes only when coverage, leakage, and calibration split requirements pass.
 
+Current Block B status:
+
+- passed strict coverage gate
+- passed split leakage gate
+- passed balanced calibration split gate
+- produced first DINOv3-B candidate baseline
+
 ### Block C: Research And Training Phase
 
 This is where we spend time with the model.
@@ -517,6 +687,12 @@ C8. Reject calibration if SN34 worsens.
 C9. Test distortion curriculum.
 
 C10. Test TTA only if no-TTA runtime has at least 25 percent margin on `gasbench --small`.
+
+Current Block C status:
+
+- C1 is done for one epoch.
+- DINOv3-L frozen baseline is done for one epoch and is currently stronger than DINOv3-B.
+- Next: hard-bucket training, token-ranked/MAC pooling, then package/GASBench preflight for only the best candidate.
 
 C11. Run hard-negative mining from failure parquet.
 

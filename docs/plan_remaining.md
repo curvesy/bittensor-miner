@@ -1,0 +1,849 @@
+# BitMind SN34 Remaining Execution Plan
+
+Date: 2026-04-28
+
+This is the current execution source of truth from this point forward.
+
+Use this file for order and gates.
+
+Use `docs/plan_final.md` for long-term policy.
+
+Use `docs/architecture_final.md` for architecture details.
+
+Use `docs/how_todos.md` for older implementation detail when this file references an existing module.
+
+Use `docs/pleasereadthis.md` and `docs/what_till_now.md` as historical resumes.
+
+Treat `docs/plan_1.md` as an audit/inspiration log only. It contains useful warnings, but it also contains stale claims that are now wrong because later work already added real DINO paths, current-contract verification, bf16/offline tests, strict pHash leakage checks, DINOv3-B/L training, calibration, and failure-bucket reports.
+
+## 0. Current State
+
+Current working project:
+
+- `sn34_discriminator/`
+
+Current best local baseline:
+
+- DINOv3-L frozen probe
+- backbone: `facebook/dinov3-vitl16-pretrain-lvd1689m`
+- validation SN34: `0.817339`
+- validation Brier: `0.042028`
+- validation MCC: `0.883374`
+- validation ECE: `0.017140`
+- validation real FPR: `0.038667`
+- validation synthetic FNR: `0.078667`
+- validation semisynthetic FNR: `0.250000`
+
+Current Block B data:
+
+- raw cache manifest: `30,727` rows
+- strict deduped manifest: `28,883` rows
+- real: `14,504`
+- synthetic: `13,281`
+- semisynthetic: `1,098`
+- synthetic generator families: `43`
+- GAS-Station weeks: `2`
+- GAS-Station weeks present: `2026W15`, `2026W17`
+- candidate split: `10,000` rows
+- train: `3,500` real and `3,500` positive
+- validation: `750` real and `750` positive
+- calibration: `750` real and `750` positive
+- cross-split SHA256 leakage: `0`
+- cross-split pHash leakage: `0`
+
+Current important artifacts:
+
+- `sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_strict_deduped.parquet`
+- `sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits.parquet`
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/`
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/`
+- `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_failure_buckets.json`
+
+## 1. Current Truth
+
+Do not push mainnet now.
+
+Do not treat local validation SN34 as validator/private-holdout truth.
+
+Do not rent serious GPU yet.
+
+Do not start DINOv3 full fine-tune yet.
+
+Do not build ONNX paths.
+
+Do not reimplement `gascli d push`.
+
+Do not add `peft` to submitted package code.
+
+Do not assume the packaged model uses the exact same preprocessing as training until parity proves it.
+
+Do not assume the calibrator is active in package inference until package parity proves it.
+
+Do not use the non-strict Block B split that had pHash leakage.
+
+Use only strict leakage-free candidate splits for model comparison.
+
+## 2. Document Order
+
+Follow documents in this order:
+
+1. `docs/plan_remaining.md`
+2. `docs/pleasereadthis.md`
+3. `docs/what_till_now.md`
+4. `docs/architecture_final.md`
+5. `docs/how_todos.md`
+6. `docs/todos_final.md`
+7. `docs/plan_final.md`
+8. `docs/plan_1.md` only as audit/inspiration
+9. `docs/plan_v2_complite.md` only as research archive
+
+When files disagree:
+
+- `docs/plan_remaining.md` wins for current execution.
+- Local `bitmind-subnet` and `gasbench` repos win over all docs for contract.
+- Current artifact reports win over old pasted audit text.
+- `plan_1.md` warnings must be re-verified before implementation because several are stale.
+
+## 3. Block Status
+
+Block A: Plumbing, contract, package safety.
+
+- Status: about 95 percent complete.
+- Done: contract verification, scaffold, smoke package, package validators, bf16/fp32 tests, network-blocked offline tests, real DINO package proof path, DINOv3-B proof package.
+- Remaining: train-to-package preprocessing parity, candidate calibrator embedding, LoRA merge parity later.
+
+Block B: Candidate data and splits.
+
+- Status: complete for first real candidate baseline.
+- Done: broad cache, strict dedupe, pHash leakage fix, coverage gate pass, balanced candidate split.
+- Remaining: size-safe manifest, bigger rental-grade v2 data, more GAS weeks if available, validation slice builder.
+
+Block C: Local research and training.
+
+- Status: started.
+- Done: DINOv3-B frozen probe, DINOv3-L frozen probe, calibration, failure buckets.
+- Remaining: hard-bucket sampler, forensic loss wiring, MAC/token-ranked head, SWA, multi-epoch DINOv3-L, validation slices, LOGO.
+
+Block D: Package real candidate.
+
+- Status: not done.
+- Remaining: export current best or C.2 winner, embed/fold calibrator, prove train-package parity, zip, manifest.
+
+Block E: GASBench candidate benchmarks.
+
+- Status: not done for real DINO candidate.
+- Remaining: debug, small, gasstation-only, full if safe.
+
+Block F: Rented GPU serious training.
+
+- Status: not started.
+- Remaining: only after Blocks A.1, B.2, C.2, D, E gates.
+
+Block G: Testnet week.
+
+- Status: not started.
+- Remaining: one week prod-style testnet loop.
+
+Block H: Mainnet decision.
+
+- Status: not ready.
+- Remaining: only after testnet stability and push/rollback gates.
+
+Block I: Weekly continual loop.
+
+- Status: future operations.
+- Remaining: refresh, replay, drift, hard-negative mining, candidate rotation.
+
+## 4. Block A.1: Finish Local Safety Before More Training
+
+Goal:
+
+Close the local silent-failure gaps that can make a good validation score useless in package/GASBench.
+
+### A.1.1 Train-To-Package Preprocessing Parity
+
+Problem:
+
+Training currently uses the Transformers image processor path.
+
+The submitted package path may use uint8 tensors, internal resize, normalization, and bundled weights.
+
+If these paths differ, calibration and validation scores can be wrong at inference.
+
+Task:
+
+- Add `sn34_discriminator/src/sn34disc/packaging/validate_train_package_parity.py`.
+- Use a fixed set of 32 images from the candidate manifest.
+- Run images through the training model path.
+- Run the same images through the exported package `model.py`.
+- Compare logits.
+- Compare predictions.
+- Report max absolute difference, mean absolute difference, prediction agreement, dtype, package path, model run path.
+
+Acceptance:
+
+- fp32 max absolute difference <= `1e-3`.
+- prediction agreement = `1.0`.
+- If bf16 path is tested, max absolute difference <= `5e-3`.
+- Report written under `sn34_discriminator/artifacts/reports/`.
+
+### A.1.2 Calibrator Package Embedding
+
+Problem:
+
+The DINOv3-L candidate is calibrated in a separate safetensors file.
+
+If packaging ignores the calibrator, pushed inference is uncalibrated.
+
+Task:
+
+- Extend DINO package export to include calibration.
+- Prefer folding temperature and bias into the final linear head if mathematically safe.
+- If not folding, include `calibrator.safetensors` and load it inside package model.
+- Ensure submitted package imports only allowed libraries.
+
+Acceptance:
+
+- Package logits equal calibrated training logits within tolerance.
+- Package manifest records `calibrator_embedded: true`.
+- Package manifest records calibrator source path and sha256.
+
+### A.1.3 Image Size Safety
+
+Problem:
+
+Training produced a PIL `DecompressionBombWarning` for an image over 100M pixels.
+
+That can crash rented GPU training or slow data loading.
+
+Task:
+
+- Add `sn34_discriminator/src/sn34disc/data/image_size_filter.py`.
+- Filter manifest rows where width * height exceeds `50_000_000`.
+- Also filter missing width/height if image cannot be safely inspected.
+- Emit a size-safe strict manifest.
+- Emit a JSON summary with kept/dropped rows and top dropped datasets.
+
+Acceptance:
+
+- No image with width * height > `50_000_000` remains in training manifest.
+- Report includes dropped sample IDs.
+- Candidate split can be rebuilt from size-safe manifest.
+
+### A.1.4 Determinism Helper
+
+Problem:
+
+Training results need to be reproducible before rented GPU runs.
+
+Task:
+
+- Add `sn34_discriminator/src/sn34disc/training/determinism.py`.
+- Set `random.seed`, `numpy.random.seed`, `torch.manual_seed`, `torch.cuda.manual_seed_all`.
+- Set deterministic cuDNN behavior for local reproducibility.
+- Record seed and deterministic flags in train reports.
+
+Acceptance:
+
+- Two small probe runs with same seed produce same split order and same first-batch logits.
+
+### A.1.5 MLflow Smoke
+
+Problem:
+
+The training script has MLflow hooks but the local environment may not have MLflow installed or validated.
+
+Task:
+
+- Install or verify MLflow in the training environment.
+- Run one small training/eval with `--enable-mlflow`.
+- Confirm params, metrics, and artifacts are logged.
+- Keep submitted package free of MLflow imports.
+
+Acceptance:
+
+- MLflow run directory exists.
+- Train report is logged as artifact.
+- Metrics visible for train, val, calibration.
+
+### A.1 Gate
+
+Do not move to bigger training until:
+
+- train-package parity passes
+- calibrator embedding path exists
+- size-safe manifest exists
+- deterministic helper is called by training
+- MLflow smoke works or is explicitly deferred with reason
+
+## 5. Block B.2: Rental-Grade Data Widening
+
+Goal:
+
+Move from minimum candidate data to rental-grade data before spending serious GPU money.
+
+Current Block B is enough for local candidate comparison.
+
+It is not the final broad training distribution.
+
+### B.2.1 More GAS-Station Weeks
+
+Task:
+
+- Pull additional GAS-Station weeks if available.
+- Target at least `4` GAS-Station weeks.
+- Keep week metadata in manifest.
+- Build recent and old GAS validation slices.
+
+Acceptance:
+
+- At least 4 weeks if upstream has them.
+- If fewer than 4 exist, report unavailable weeks explicitly.
+
+### B.2.2 Wider Real Data
+
+Task:
+
+- Increase real image coverage toward at least `30,000` rows.
+- Prefer broad real sources and current GASBench-configured datasets.
+- Include face, document, natural image, OCR/receipt, object, scene, animal, art, low-quality domains.
+
+Acceptance:
+
+- >= `30,000` real rows after strict dedupe if feasible.
+- No single dataset dominates more than the configured cap.
+
+### B.2.3 Wider Synthetic Data
+
+Task:
+
+- Increase pure synthetic coverage toward at least `30,000` rows.
+- Include more generator families: GAS-Station, Flux, SDXL/SD3, DALL-E style, Midjourney/JourneyDB, Kling, Ideogram, Janus/Nano-Banana, synthetic faces, document fakes.
+
+Acceptance:
+
+- >= `30,000` synthetic rows after strict dedupe if feasible.
+- >= `8` generator families.
+
+### B.2.4 Wider Semisynthetic/Hard Data
+
+Task:
+
+- Increase semisynthetic/hard cases toward at least `5,000` rows.
+- Focus on face-swap, FakeClue, receipts/document edits, inpainting/editing, low-quality synthetic/real confusion.
+
+Acceptance:
+
+- >= `5,000` semisynthetic/hard rows if available.
+- Face-swap and FakeClue-style samples are not underrepresented.
+
+### B.2.5 Dataset Failure Audit
+
+Task:
+
+- Recheck datasets that returned unexpectedly few or zero samples.
+- Record failure reason: missing files, license, gated, network, GASBench config mismatch, unsupported format, download interruption.
+- Write `sn34_discriminator/metadata/dataset_audit.csv` or JSON.
+
+Acceptance:
+
+- Every failed dataset has a reason.
+- No silent zero-row dataset is treated as complete.
+
+### B.2.6 Validation Slices
+
+Task:
+
+Add `sn34_discriminator/src/sn34disc/data/build_validation_slices.py`.
+
+Required slices:
+
+- `val_static`
+- `val_gas_recent`
+- `val_gas_old`
+- `val_semisynthetic`
+- `val_distorted`
+- `val_faces`
+- `val_documents`
+- `val_low_quality`
+
+Distorted slice defaults:
+
+- JPEG quality around 50
+- downscale 2x
+- Gaussian blur sigma around 1
+- optional mild color/contrast shift
+
+Acceptance:
+
+- All slices are separate from train.
+- All slices have SHA256 and pHash leakage check.
+- Slice reports include label counts, media counts, dataset counts, generator counts.
+
+### B.2.7 Data Versioning
+
+Task:
+
+- Add DVC for manifests and optionally cached dataset snapshots.
+- Track parquet manifests and reports.
+- Record manifest sha256 in every training report.
+
+Acceptance:
+
+- `dvc status` clean for tracked manifests.
+- Every model run records the manifest path and manifest sha256.
+
+### B.2 Gate
+
+Do not rent GPU until:
+
+- size-safe strict manifest exists
+- bigger data report exists or explicit reason says current data is enough
+- validation slices exist
+- leakage is zero across all slices
+- dataset audit records failed/missing sources
+- manifest versioning exists
+
+## 6. Block C.2: Stronger Local Candidate
+
+Goal:
+
+Beat DINOv3-L frozen probe SN34 `0.817339` with a candidate that is worth packaging.
+
+### C.2.1 Wire Forensic Loss
+
+Task:
+
+- Update `train_frozen_probe.py` or create `train_image.py`.
+- Add `--loss {ce_brier, forensic}`.
+- Use focal loss, optional label smoothing, and Brier loss.
+- Start with focal gamma `2.0`, focal alpha `0.25`, label smoothing `0.05`, Brier weight `0.25`.
+
+Acceptance:
+
+- Train report records loss type and loss parameters.
+- Candidate compares against old CE+Brier baseline.
+
+### C.2.2 Hard-Bucket Sampler
+
+Task:
+
+- Add `sn34_discriminator/src/sn34disc/data/hard_bucket_sampler.py`.
+- Read failure parquet from DINOv3-L.
+- Increase sampling weight for buckets:
+  - GAS-Station false negatives
+  - face-swap semisynthetic false negatives
+  - hard real false positives
+  - FakeClue-style synthetic/document misses
+- Keep class balance stable.
+
+Acceptance:
+
+- Sampler report shows before/after bucket weights.
+- Training still has balanced real/positive composition.
+
+### C.2.3 MAC / Token-Ranked Head
+
+Task:
+
+- Extend `models/dinov3_binary.py`.
+- Add a head mode:
+  - CLS token
+  - mean patch tokens
+  - optional register token summary if present
+  - top-k token-ranked patch summary by L2 norm
+- Concatenate pooled features.
+- Add LayerNorm and final Linear.
+
+Acceptance:
+
+- CLS-only and MAC head can run from same training script.
+- Train report records head type.
+- MAC candidate beats or is rejected against CLS-only.
+
+### C.2.4 SWA
+
+Task:
+
+- Add simple SWA for heads or checkpoints.
+- Average best heads from last epochs.
+- Use `torch.optim.swa_utils` if compatible.
+
+Acceptance:
+
+- SWA candidate has separate report.
+- SWA is accepted only if validation SN34 and Brier improve or stay stable.
+
+### C.2.5 Train Candidate V2
+
+Task:
+
+- Train DINOv3-L candidate v2 locally.
+- Use hard-bucket sampler.
+- Use forensic loss.
+- Use MAC/token-ranked head.
+- Use 3 epochs initially.
+- Batch size likely `4` on RTX 3070 Laptop GPU.
+- Log to MLflow if A.1.5 is complete.
+
+Acceptance:
+
+- Candidate beats current DINOv3-L baseline on main validation SN34.
+- Candidate does not regress semisynthetic FNR significantly.
+- Candidate has failure-bucket report.
+
+### C.2.6 Multi-Slice Validation
+
+Task:
+
+- Add `sn34_discriminator/src/sn34disc/training/validate.py` or `evaluation/validate_slices.py`.
+- Evaluate every candidate on all validation slices.
+- Report MCC, Brier, SN34, ECE, real FPR, synthetic FNR, semisynthetic FNR.
+
+Acceptance:
+
+- Candidate must beat baseline on `val_static`.
+- Candidate must beat or match baseline on `val_gas_recent`.
+- No critical slice regresses by more than `0.03` SN34 unless explicitly accepted.
+
+### C.2.7 Leave-One-Generator-Out
+
+Task:
+
+- Add `sn34_discriminator/src/sn34disc/evaluation/leave_one_generator_out.py`.
+- Use generator-family splits to measure OOD generalization.
+- If retraining per generator is too expensive locally, start with held-out-slice evaluation.
+
+Acceptance:
+
+- Worst generator-family score is reported.
+- Worst family drives the next hard-bucket cycle.
+
+### C.2.8 Calibration Gate
+
+Task:
+
+- Fit calibrator on balanced calibration split.
+- Compare temperature-only vs temperature+bias.
+- Reject calibration if validation or slice SN34 regresses.
+
+Acceptance:
+
+- Brier improves.
+- ECE improves.
+- SN34 does not regress materially.
+- Calibrator can be embedded or folded into package.
+
+### C.2 Gate
+
+Do not package until:
+
+- candidate beats DINOv3-L baseline or gives a clear tradeoff
+- multi-slice validation exists
+- failure buckets are improved or understood
+- calibration is accepted
+- candidate has manifest hash, code hash, and run report
+
+## 7. Block D: Package Real Candidate
+
+Goal:
+
+Convert the best local candidate into a server-compatible Safetensors package.
+
+### D.1 Export Candidate
+
+Task:
+
+- Extend `export_dinov3_frozen_package.py` for the selected candidate.
+- Include backbone config, processor config, backbone weights, head weights, and calibrator.
+- Ensure no runtime network.
+- Ensure no training-only imports.
+
+Acceptance:
+
+- Package directory contains only required files.
+- Package `model.py` defines `load_model`.
+- Package forward accepts uint8 `[B,3,H,W]`.
+- Package outputs raw logits `[B,2]`.
+
+### D.2 Preflight
+
+Task:
+
+- Run import validator.
+- Run offline package test with network blocked.
+- Run fp32 and bf16 paths.
+- Run no-NaN/no-Inf checks.
+- Run golden logits regression.
+- Run train-package parity.
+
+Acceptance:
+
+- Every preflight report has `status: pass`.
+- Package works under wiped HF cache.
+
+### D.3 ZIP And Manifest
+
+Task:
+
+- Create ZIP.
+- Create package manifest.
+- Record sha256.
+- Record parity status.
+- Record calibrator embedded status.
+- Record slot intent as `candidate`, not champion.
+
+Acceptance:
+
+- ZIP loads locally.
+- ZIP size is acceptable.
+- Manifest is complete.
+
+### D Gate
+
+Do not benchmark candidate in GASBench until:
+
+- package export passes
+- package preflight passes
+- train-package parity passes
+- calibrator is active in package
+
+## 8. Block E: GASBench Candidate Benchmarks
+
+Goal:
+
+Test the packaged candidate under the same harness shape as BitMind evaluation.
+
+### E.1 Debug
+
+Run GASBench debug on the packaged candidate.
+
+Acceptance:
+
+- Loader works.
+- No import failures.
+- No runtime dtype failures.
+
+### E.2 Small
+
+Run GASBench small.
+
+Acceptance:
+
+- Small passes entrance-style threshold.
+- Runtime is comfortably under timeout.
+- Brier is healthy.
+
+### E.3 GAS-Station Only
+
+Run GASBench GAS-Station-only.
+
+Acceptance:
+
+- Candidate does not collapse on fresh GAS-Station.
+- Failure buckets are understood.
+
+### E.4 Full
+
+Run full only after debug, small, and GAS-Station-only are clean.
+
+Acceptance:
+
+- Full result is within expected range of local validation.
+- Runtime has at least 25 percent safety margin.
+
+### E Gate
+
+Stop and report after Block E.
+
+Do not rent GPU automatically.
+
+User must approve Block F spending.
+
+## 9. Block F: Rented GPU Serious Training
+
+Goal:
+
+Use rented GPU only after local pipeline is correct.
+
+Recommended minimum:
+
+- A100 80GB for DINOv3-L full fine-tune or H+/LoRA experiments.
+- Persistent storage for manifests and data.
+- Snapshot data, not streaming, for pushable candidates.
+
+Required before renting:
+
+- Block A.1 passed.
+- Block B.2 passed or explicitly accepted.
+- Block C.2 produced a package-worthy candidate.
+- Block D package path passed.
+- Block E GASBench candidate benchmark passed.
+
+Candidate experiments:
+
+- DINOv3-L full fine-tune at 224 or 288.
+- DINOv3-L LoRA rank 8 or 16, training-side PEFT only, merged before export.
+- DINOv3-H+ LoRA if memory/budget allow.
+- GenD-style LayerNorm-only branch as a cheap heterogeneous expert.
+- Optional two-expert fusion only after single-expert package is stable.
+
+Infrastructure tasks:
+
+- Add distributed/FSDP2 or Accelerate scaffold if using multi-GPU or large backbone.
+- Log all runs with MLflow.
+- Use DVC/manifest hashes.
+- Track GPU cost.
+- Export only merged/package-safe weights.
+
+F Gate:
+
+- Rented winner beats local C.2 winner by meaningful SN34 margin.
+- Rented winner passes Blocks D and E again.
+- Cost is recorded.
+
+## 10. Block G: Testnet Week
+
+Goal:
+
+Run production-style operation for about one week before mainnet.
+
+Tasks:
+
+- Verify testnet netuid from current repo before use.
+- Verify wallet/hotkey.
+- Push only package that passed Blocks D and E.
+- Confirm `submissions_max` from live response.
+- Record slot behavior.
+- Run drift monitor daily.
+- Pull fresh GAS-Station data mid-cycle.
+- Rebuild manifest safely.
+- Recalibrate candidate.
+- Rehearse rollback.
+- Produce weekly report.
+
+G Gate:
+
+- 7 days stable testnet.
+- One rollback rehearsal complete.
+- One refresh cycle complete.
+- Local vs testnet gap is understood.
+
+## 11. Block H: Mainnet Decision
+
+Goal:
+
+Push only after local, GASBench, rented, and testnet gates prove the model is safe.
+
+Tasks:
+
+- Re-run current contract verification.
+- Re-read push CLI help.
+- Confirm mainnet netuid `34`.
+- Confirm wallet/hotkey.
+- Confirm package hash.
+- Confirm rollback package.
+- Confirm slot strategy.
+- Push with official `gascli d push`.
+- Do not reimplement upload, presigned URL, Epistula, or zip logic.
+
+H Gate:
+
+- Push only if candidate score, runtime, calibration, rollback, and slot rules are all acceptable.
+
+## 12. Block I: Weekly Continual Loop
+
+Goal:
+
+Keep the miner competitive after first push.
+
+Weekly order:
+
+- Monday: pull new GAS-Station data.
+- Tuesday: rebuild manifests and replay buffer.
+- Wednesday: train/recalibrate candidate.
+- Thursday: package and run preflight/GASBench small.
+- Friday: push only if candidate beats champion by threshold.
+- Weekend: failure analysis, cost report, drift report.
+
+Required modules:
+
+- `monitoring/drift_monitor.py`
+- `monitoring/cost_tracker.py`
+- `monitoring/gpu_health.py`
+- `monitoring/weekly_report.py`
+- `training/replay_buffer.py`
+- optional `monitoring/threshold_tracker.py`
+
+Weekly gate:
+
+- Do not push if Brier worsens.
+- Do not push if GAS-Station-only regresses.
+- Do not overwrite champion without rollback.
+
+## 13. Immediate Next Checklist
+
+Start here:
+
+1. Add train-package parity validator.
+2. Add image-size safety filter.
+3. Add calibrator embedding/folding in package export.
+4. Add determinism helper.
+5. Verify MLflow logging or explicitly defer.
+6. Rebuild size-safe Block B manifest and split.
+7. Add hard-bucket sampler.
+8. Wire forensic loss.
+9. Add MAC/token-ranked head.
+10. Add SWA.
+11. Train DINOv3-L candidate v2 for 3 epochs.
+12. Build validation slices.
+13. Run multi-slice validation.
+14. Recalibrate and accept/reject calibrator.
+15. Package best candidate.
+16. Run full package preflight.
+17. Run GASBench debug, small, GAS-Station-only.
+18. Stop and report before rented GPU.
+
+## 14. What Not To Do Next
+
+Do not rent GPU before Block E passes.
+
+Do not mainnet push before testnet week.
+
+Do not optimize only accuracy.
+
+Do not train on leaky splits.
+
+Do not package uncalibrated logits.
+
+Do not trust a model until train-package parity passes.
+
+Do not assume GASBench private holdout equals local validation.
+
+Do not let a research idea block the next package safety gate.
+
+## 15. Current Best Baseline To Beat
+
+Baseline ID:
+
+- `frozen_probe_dinov3_l_block_b_candidate`
+
+Run directory:
+
+- `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/`
+
+Validation:
+
+- SN34: `0.817339`
+- Brier: `0.042028`
+- MCC: `0.883374`
+- ECE: `0.017140`
+
+Known weaknesses:
+
+- GAS-Station false negatives.
+- Face-swap semisynthetic false negatives.
+- Hard synthetic families.
+- Some real false positives.
+
+Any next candidate must beat this or explain the tradeoff clearly.
