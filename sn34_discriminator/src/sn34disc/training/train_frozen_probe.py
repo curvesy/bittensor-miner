@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
-import random
 import time
 from pathlib import Path
 from typing import Any
@@ -17,6 +15,12 @@ from torch.utils.data import DataLoader, Dataset
 from sn34disc.data.common import manifest_hash, write_json, write_parquet
 from sn34disc.evaluation.metrics import compute_binary_metrics
 from sn34disc.models.dinov3_binary import Dinov3BinaryClassifier, build_processor, inspect_backbone
+from sn34disc.training.determinism import (
+    configure_determinism,
+    determinism_report,
+    make_dataloader_generator,
+    make_worker_init_fn,
+)
 from sn34disc.training.losses import ce_plus_brier_loss
 
 
@@ -53,13 +57,6 @@ def _mlflow_end(mlflow_state: Any, output_dir: Path) -> None:
     mlflow.end_run()
 
 
-def set_seed(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-
-
 class ManifestImageDataset(Dataset):
     def __init__(self, df: pd.DataFrame):
         self.df = df.reset_index(drop=True)
@@ -81,7 +78,7 @@ class ManifestImageDataset(Dataset):
         }
 
 
-def build_dataloader(df: pd.DataFrame, processor: Any, batch_size: int, shuffle: bool) -> DataLoader:
+def build_dataloader(df: pd.DataFrame, processor: Any, batch_size: int, shuffle: bool, seed: int = 34) -> DataLoader:
     dataset = ManifestImageDataset(df)
 
     def collate(items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -97,7 +94,15 @@ def build_dataloader(df: pd.DataFrame, processor: Any, batch_size: int, shuffle:
             "sample_id": [item["sample_id"] for item in items],
         }
 
-    return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, num_workers=0, collate_fn=collate)
+    return DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=shuffle,
+        num_workers=0,
+        collate_fn=collate,
+        generator=make_dataloader_generator(seed),
+        worker_init_fn=make_worker_init_fn(seed),
+    )
 
 
 @torch.no_grad()
@@ -153,7 +158,7 @@ def train(
     seed: int = 34,
     enable_mlflow: bool = False,
 ) -> dict[str, Any]:
-    set_seed(seed)
+    det_cfg = configure_determinism(seed, strict=True)
     df = pd.read_parquet(manifest_path)
     bad_size_rows = None
     max_pixel_count = None
@@ -166,9 +171,9 @@ def train(
 
     processor = build_processor(model_name, token=True)
     spec = inspect_backbone(model_name, token=True)
-    train_loader = build_dataloader(train_df, processor, batch_size=batch_size, shuffle=True)
-    val_loader = build_dataloader(val_df, processor, batch_size=batch_size, shuffle=False)
-    cal_loader = build_dataloader(cal_df, processor, batch_size=batch_size, shuffle=False)
+    train_loader = build_dataloader(train_df, processor, batch_size=batch_size, shuffle=True, seed=seed)
+    val_loader = build_dataloader(val_df, processor, batch_size=batch_size, shuffle=False, seed=seed)
+    cal_loader = build_dataloader(cal_df, processor, batch_size=batch_size, shuffle=False, seed=seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = Dinov3BinaryClassifier(model_name, token=True)
@@ -192,6 +197,7 @@ def train(
             "lr": lr,
             "weight_decay": weight_decay,
             "seed": seed,
+            "determinism": determinism_report(det_cfg),
             "stage": "proof_or_candidate",
         },
     )
@@ -252,6 +258,8 @@ def train(
         "batch_size": batch_size,
         "lr": lr,
         "weight_decay": weight_decay,
+        "seed": seed,
+        "determinism": determinism_report(det_cfg),
         "best_val_sn34": best_val_sn34,
         "head_safetensors": str(best_head_path),
         "history": history,

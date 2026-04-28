@@ -1,0 +1,41 @@
+{
+  "batch_size": 8,
+  "candidate_rows": 32,
+  "determinism": {
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "deterministic_warn_only": false,
+    "fill_uninitialized_memory": true,
+    "seed": 34,
+    "use_deterministic_algorithms": true
+  },
+  "device": "cpu",
+  "first_batch_labels": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1
+  ],
+  "first_batch_labels_match": true,
+  "first_batch_sample_ids": [
+    "lfw:img_000014",
+    "large-receipt-image-dataset-SRD:img_000190",
+    "Mandrillus-Face:img_000275",
+    "Mandrillus-Face:img_001466",
+    "FaceDisguiseDatabase-image:img_001479",
+    "flickr30k:img_000399",
+    "gasstation-generated-images:2026W15:img_004467",
+    "synthetic-dataset:img_000403"
+  ],
+  "first_batch_sample_ids_match": true,
+  "manifest_path": "sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits_size_safe.parquet",
+  "max_logit_diff": 0.0,
+  "package_dir": "sn34_discriminator/packages/image_detector_dinov3_b_frozen_probe",
+  "seed": 34,
+  "status": "pass"
+}

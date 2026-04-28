@@ -443,12 +443,34 @@ Task:
 - Update `train_frozen_probe.py` or create `train_image.py`.
 - Add `--loss {ce_brier, forensic}`.
 - Use focal loss, optional label smoothing, and Brier loss.
-- Start with focal gamma `2.0`, focal alpha `0.25`, label smoothing `0.05`, Brier weight `0.25`.
+- Start with focal gamma `2.0`, focal alpha `0.5`, label smoothing `0.05`, Brier weight `0.25`.
+- Keep `focal_alpha=0.25` as an ablation only; the first C.2 candidate uses `0.5`.
+- Record exact loss composition in the train report: CE term, focal gamma, focal alpha, label smoothing, Brier weight, and final weighted loss.
 
 Acceptance:
 
 - Train report records loss type and loss parameters.
 - Candidate compares against old CE+Brier baseline.
+
+### C.2.1a Hierarchical Robust Augmentation
+
+Task:
+
+- Add a 4-level augmentation policy before the next C.2 training run.
+- L1 clean: no distortion beyond normal resize/crop.
+- L2 mild: 1 to 3 low-intensity operations.
+- L3 moderate: 2 to 4 medium-intensity operations.
+- L4 heavy: 3 to 5 high-intensity operations.
+- Highest-priority operations for SN34: JPEG compression, Gaussian blur, downscale/upscale, Gaussian noise, color jitter, crop/resize.
+- Use stochastic level sampling and record the chosen level per sample when debug logging is enabled.
+- Keep validation and calibration clean unless explicitly building `val_distorted`.
+
+Acceptance:
+
+- Train report records augmentation policy version and level probabilities.
+- Candidate V2 report includes per-level train/eval loss when debug sampling is enabled.
+- Augmentation is disabled for calibration fitting.
+- L2/L3/L4 improve distorted and GAS-Station slices without regressing clean validation by more than `0.03` SN34.
 
 ### C.2.2 Hard-Bucket Sampler
 
