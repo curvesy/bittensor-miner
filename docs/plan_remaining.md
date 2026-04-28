@@ -34,6 +34,14 @@ Current best local baseline:
 - validation synthetic FNR: `0.078667`
 - validation semisynthetic FNR: `0.250000`
 
+Correct scoring rule:
+
+- SN34 is not a linear weighted sum.
+- Use the GASBench formula: `sn34_score = sqrt(MCC_norm * Brier_norm)`.
+- `MCC_norm = clamp((MCC + 1) / 2, 0, 1) ** 1.2`.
+- `Brier_norm = max(0, (0.25 - Brier) / 0.25) ** 1.8`.
+- Because the Brier exponent is `1.8`, calibration is a first-class optimization target, not a cosmetic post-process.
+
 Current Block B data:
 
 - raw cache manifest: `30,727` rows
@@ -103,6 +111,7 @@ When files disagree:
 - Local `bitmind-subnet` and `gasbench` repos win over all docs for contract.
 - Current artifact reports win over old pasted audit text.
 - `plan_1.md` warnings must be re-verified before implementation because several are stale.
+- Do not copy scoring formulas from audit text unless they match GASBench code.
 
 ## 3. Block Status
 
@@ -122,7 +131,7 @@ Block C: Local research and training.
 
 - Status: started.
 - Done: DINOv3-B frozen probe, DINOv3-L frozen probe, calibration, failure buckets.
-- Remaining: hard-bucket sampler, forensic loss wiring, MAC/token-ranked head, SWA, multi-epoch DINOv3-L, validation slices, LOGO.
+- Remaining: hard-bucket sampler, forensic loss wiring, MAC/token-ranked head, GenD LayerNorm-only branch, SWA, multi-epoch DINOv3-L, validation slices, LOGO.
 
 Block D: Package real candidate.
 
@@ -183,8 +192,9 @@ Task:
 Acceptance:
 
 - fp32 max absolute difference <= `1e-3`.
+- bf16 max absolute difference <= `5e-3`.
 - prediction agreement = `1.0`.
-- If bf16 path is tested, max absolute difference <= `5e-3`.
+- bf16 is required for DINO candidates, not optional.
 - Report written under `sn34_discriminator/artifacts/reports/`.
 
 ### A.1.2 Calibrator Package Embedding
@@ -198,15 +208,21 @@ If packaging ignores the calibrator, pushed inference is uncalibrated.
 Task:
 
 - Extend DINO package export to include calibration.
-- Prefer folding temperature and bias into the final linear head if mathematically safe.
-- If not folding, include `calibrator.safetensors` and load it inside package model.
+- Prefer folding temperature and bias into the final linear head.
+- For two-class logits `z = W*x + b`, calibrated logits are `z_cal = (z + bias_calib) / T`.
+- Fold with `W_new = W / T`.
+- Fold with `b_new = (b + bias_calib) / T`.
+- After folding, the package returns calibrated logits without a separate calibrator import.
+- If folding is not possible for a future architecture, include `calibrator.safetensors` and load it inside package model.
 - Ensure submitted package imports only allowed libraries.
 
 Acceptance:
 
 - Package logits equal calibrated training logits within tolerance.
+- Post-fold train-package parity passes again.
 - Package manifest records `calibrator_embedded: true`.
 - Package manifest records calibrator source path and sha256.
+- Package manifest records `calibrator_mode: folded_head` or `calibrator_mode: runtime_module`.
 
 ### A.1.3 Image Size Safety
 
@@ -223,12 +239,15 @@ Task:
 - Also filter missing width/height if image cannot be safely inspected.
 - Emit a size-safe strict manifest.
 - Emit a JSON summary with kept/dropped rows and top dropped datasets.
+- Rebuild the candidate train/validation/calibration split from the size-safe strict manifest.
+- All future C.2 training runs must use the size-safe split, not the older split.
 
 Acceptance:
 
 - No image with width * height > `50_000_000` remains in training manifest.
 - Report includes dropped sample IDs.
-- Candidate split can be rebuilt from size-safe manifest.
+- Size-safe split is rebuilt and has `0` SHA256 leakage and `0` pHash leakage.
+- Training reports record the size-safe manifest path and manifest sha256.
 
 ### A.1.4 Determinism Helper
 
@@ -272,9 +291,10 @@ Do not move to bigger training until:
 
 - train-package parity passes
 - calibrator embedding path exists
-- size-safe manifest exists
+- size-safe manifest and size-safe split exist
 - deterministic helper is called by training
 - MLflow smoke works or is explicitly deferred with reason
+- package parity thresholds are satisfied: fp32 <= `1e-3`, bf16 <= `5e-3`, prediction agreement = `1.0`
 
 ## 5. Block B.2: Rental-Grade Data Widening
 
@@ -294,11 +314,15 @@ Task:
 - Target at least `4` GAS-Station weeks.
 - Keep week metadata in manifest.
 - Build recent and old GAS validation slices.
+- Implement delta-pull behavior: compare local `gasstation_iso_week` or `gasstation_week` values against upstream available weeks, then pull only missing weeks.
+- Do not redownload already-indexed GAS weeks unless the manifest hash or upstream revision changed.
+- Write a GAS delta report listing local weeks, upstream weeks, pulled weeks, unavailable weeks, and skipped existing weeks.
 
 Acceptance:
 
 - At least 4 weeks if upstream has them.
 - If fewer than 4 exist, report unavailable weeks explicitly.
+- Delta report proves the refresh did not duplicate existing weeks.
 
 ### B.2.2 Wider Real Data
 
@@ -343,7 +367,9 @@ Task:
 
 - Recheck datasets that returned unexpectedly few or zero samples.
 - Record failure reason: missing files, license, gated, network, GASBench config mismatch, unsupported format, download interruption.
-- Write `sn34_discriminator/metadata/dataset_audit.csv` or JSON.
+- Write `sn34_discriminator/metadata/dataset_audit.csv`.
+- Use CSV for this audit because it is grep-friendly and easy to inspect manually.
+- Keep Parquet as the primary format for data manifests, not for this failure audit.
 
 Acceptance:
 
@@ -461,7 +487,32 @@ Acceptance:
 - Train report records head type.
 - MAC candidate beats or is rejected against CLS-only.
 
-### C.2.4 SWA
+### C.2.4 GenD LayerNorm-Only Local Branch
+
+Task:
+
+- Add a GenD-style local experiment before rented GPU.
+- Use DINOv3-L as the initial backbone unless a CLIP/MetaCLIP2 branch is explicitly selected later.
+- Freeze all backbone parameters by default.
+- Unfreeze only LayerNorm parameters: `LayerNorm.weight` and `LayerNorm.bias` in transformer blocks and final norms.
+- Use L2-normalized features before the classifier or metric head.
+- Add a metric-learning option, such as ArcFace-style margin loss or supervised contrastive loss, as an experiment branch.
+- Keep trainable parameter count tiny and report the percentage of trainable parameters.
+- Compare against the current DINOv3-L frozen-probe baseline and the MAC/token-ranked head.
+
+Why:
+
+- LayerNorm-only adaptation is cheap enough for the local RTX 3070.
+- It directly targets cross-generator generalization.
+- It may improve semisynthetic and unseen-generator behavior without full fine-tuning.
+
+Acceptance:
+
+- Train report records trainable parameter count and percentage.
+- Train report records whether L2-normalized features and metric loss were enabled.
+- Candidate is accepted only if it beats or complements DINOv3-L frozen probe on multi-slice SN34.
+
+### C.2.5 SWA
 
 Task:
 
@@ -474,25 +525,29 @@ Acceptance:
 - SWA candidate has separate report.
 - SWA is accepted only if validation SN34 and Brier improve or stay stable.
 
-### C.2.5 Train Candidate V2
+### C.2.6 Train Candidate V2
 
 Task:
 
 - Train DINOv3-L candidate v2 locally.
+- Use the size-safe split created in A.1.3.
 - Use hard-bucket sampler.
 - Use forensic loss.
 - Use MAC/token-ranked head.
+- Compare a GenD LayerNorm-only candidate if C.2.4 is implemented.
 - Use 3 epochs initially.
 - Batch size likely `4` on RTX 3070 Laptop GPU.
 - Log to MLflow if A.1.5 is complete.
+- Record manifest path and manifest sha256 in train report.
 
 Acceptance:
 
 - Candidate beats current DINOv3-L baseline on main validation SN34.
 - Candidate does not regress semisynthetic FNR significantly.
 - Candidate has failure-bucket report.
+- Candidate uses the size-safe manifest.
 
-### C.2.6 Multi-Slice Validation
+### C.2.7 Multi-Slice Validation
 
 Task:
 
@@ -506,7 +561,7 @@ Acceptance:
 - Candidate must beat or match baseline on `val_gas_recent`.
 - No critical slice regresses by more than `0.03` SN34 unless explicitly accepted.
 
-### C.2.7 Leave-One-Generator-Out
+### C.2.8 Leave-One-Generator-Out
 
 Task:
 
@@ -517,9 +572,10 @@ Task:
 Acceptance:
 
 - Worst generator-family score is reported.
+- Worst-family SN34 >= `0.65`, or >= current baseline LOGO minus `0.05`, whichever threshold is higher.
 - Worst family drives the next hard-bucket cycle.
 
-### C.2.8 Calibration Gate
+### C.2.9 Calibration Gate
 
 Task:
 
@@ -532,6 +588,7 @@ Acceptance:
 - Brier improves.
 - ECE improves.
 - SN34 does not regress materially.
+- If bias calibration improves Brier but increases false positives, accept it only if full SN34 improves and slice regressions stay within threshold.
 - Calibrator can be embedded or folded into package.
 
 ### C.2 Gate
@@ -543,6 +600,7 @@ Do not package until:
 - failure buckets are improved or understood
 - calibration is accepted
 - candidate has manifest hash, code hash, and run report
+- worst-family LOGO gate passes when LOGO is available
 
 ## 7. Block D: Package Real Candidate
 
@@ -596,7 +654,7 @@ Task:
 Acceptance:
 
 - ZIP loads locally.
-- ZIP size is acceptable.
+- ZIP size <= `5 GB`.
 - Manifest is complete.
 
 ### D Gate
@@ -623,6 +681,7 @@ Acceptance:
 - Loader works.
 - No import failures.
 - No runtime dtype failures.
+- Finite logits for all tested batches.
 
 ### E.2 Small
 
@@ -630,9 +689,9 @@ Run GASBench small.
 
 Acceptance:
 
-- Small passes entrance-style threshold.
-- Runtime is comfortably under timeout.
-- Brier is healthy.
+- SN34 >= `0.55`.
+- Runtime <= 75 percent of small timeout.
+- Brier is below random baseline and not worse than local expectation by more than `0.03`.
 
 ### E.3 GAS-Station Only
 
@@ -642,6 +701,7 @@ Acceptance:
 
 - Candidate does not collapse on fresh GAS-Station.
 - Failure buckets are understood.
+- GAS-Station-only failures are compared against local `val_gas_recent`.
 
 ### E.4 Full
 
@@ -649,7 +709,8 @@ Run full only after debug, small, and GAS-Station-only are clean.
 
 Acceptance:
 
-- Full result is within expected range of local validation.
+- SN34 >= `0.70`.
+- Absolute difference between full GASBench SN34 and local validation SN34 <= `0.05`.
 - Runtime has at least 25 percent safety margin.
 
 ### E Gate
@@ -679,18 +740,20 @@ Required before renting:
 - Block C.2 produced a package-worthy candidate.
 - Block D package path passed.
 - Block E GASBench candidate benchmark passed.
+- `sn34_discriminator/src/sn34disc/training/distributed.py` exists as a FSDP2/Accelerate scaffold, even if local training did not need it.
 
 Candidate experiments:
 
 - DINOv3-L full fine-tune at 224 or 288.
 - DINOv3-L LoRA rank 8 or 16, training-side PEFT only, merged before export.
 - DINOv3-H+ LoRA if memory/budget allow.
-- GenD-style LayerNorm-only branch as a cheap heterogeneous expert.
+- GenD-style LayerNorm-only branch only if local C.2 GenD was promising or provides a useful heterogeneous error profile.
 - Optional two-expert fusion only after single-expert package is stable.
 
 Infrastructure tasks:
 
-- Add distributed/FSDP2 or Accelerate scaffold if using multi-GPU or large backbone.
+- Add or finalize distributed/FSDP2 training with the 2026 `torch.distributed.fsdp.fully_shard` API for multi-GPU or large-backbone runs.
+- Do not start DINOv3-H+ or two-expert rented training without this scaffold.
 - Log all runs with MLflow.
 - Use DVC/manifest hashes.
 - Track GPU cost.
@@ -701,6 +764,7 @@ F Gate:
 - Rented winner beats local C.2 winner by meaningful SN34 margin.
 - Rented winner passes Blocks D and E again.
 - Cost is recorded.
+- If DINOv3-H+ or two-expert was attempted, FSDP2/Accelerate launch logs are preserved.
 
 ## 10. Block G: Testnet Week
 
@@ -746,10 +810,22 @@ Tasks:
 - Confirm slot strategy.
 - Push with official `gascli d push`.
 - Do not reimplement upload, presigned URL, Epistula, or zip logic.
+- Record the previous known-good package path and sha256 before any push.
+- Record slot id and slot role before push.
+- Keep rollback package local and verified.
+
+Rollback procedure:
+
+- If post-push score drops by more than `0.05` SN34 versus expected local/GASBench result, stop candidate pushes.
+- If slot semantics allow replacement, re-push previous known-good rollback package to the affected slot.
+- If multiple slots are available, switch active strategy back to champion/rollback slot and leave the bad candidate untouched until behavior is understood.
+- Record rollback command, package sha256, timestamp, slot id, and observed recovery.
+- Do not push another experimental package until failure buckets and package parity are rechecked.
 
 H Gate:
 
 - Push only if candidate score, runtime, calibration, rollback, and slot rules are all acceptable.
+- Rollback package and rollback command are documented before mainnet push.
 
 ## 12. Block I: Weekly Continual Loop
 
@@ -775,6 +851,11 @@ Required modules:
 - `training/replay_buffer.py`
 - optional `monitoring/threshold_tracker.py`
 
+GAS-Station refresh rule:
+
+- Pull only missing GAS weeks by comparing local manifest weeks against upstream weeks.
+- Keep a rolling replay buffer with previous weeks so the model does not overfit the newest GAS data.
+
 Weekly gate:
 
 - Do not push if Brier worsens.
@@ -789,20 +870,25 @@ Start here:
 2. Add image-size safety filter.
 3. Add calibrator embedding/folding in package export.
 4. Add determinism helper.
-5. Verify MLflow logging or explicitly defer.
-6. Rebuild size-safe Block B manifest and split.
-7. Add hard-bucket sampler.
-8. Wire forensic loss.
-9. Add MAC/token-ranked head.
-10. Add SWA.
-11. Train DINOv3-L candidate v2 for 3 epochs.
-12. Build validation slices.
-13. Run multi-slice validation.
-14. Recalibrate and accept/reject calibrator.
-15. Package best candidate.
-16. Run full package preflight.
-17. Run GASBench debug, small, GAS-Station-only.
-18. Stop and report before rented GPU.
+5. Add FSDP2 scaffold stub in `training/distributed.py`; defer heavy distributed work, but do not leave the file absent.
+6. Verify MLflow logging or explicitly defer.
+7. Rebuild size-safe Block B manifest and split.
+8. Add GAS-Station delta-pull report.
+9. Add dataset failure audit CSV.
+10. Add hard-bucket sampler.
+11. Wire forensic loss.
+12. Add MAC/token-ranked head.
+13. Add GenD LayerNorm-only local branch.
+14. Add SWA.
+15. Train DINOv3-L candidate v2 for 3 epochs on the size-safe split.
+16. Build validation slices.
+17. Run multi-slice validation.
+18. Run LOGO or held-out generator evaluation.
+19. Recalibrate and accept/reject calibrator.
+20. Package best candidate with folded or embedded calibrator.
+21. Run full package preflight.
+22. Run GASBench debug, small, GAS-Station-only.
+23. Stop and report before rented GPU.
 
 ## 14. What Not To Do Next
 
