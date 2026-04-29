@@ -63,10 +63,10 @@ Current Block B/B.2 data:
 
 Current important artifacts:
 
-- `sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_strict_deduped.parquet`
-- `sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits.parquet`
+- Historical Block B manifest: `sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_strict_deduped.parquet`
+- Deprecated Block B split, reproduction only: `sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits.parquet`
 - `sn34_discriminator/artifacts/manifests/block_b2_cached_images_manifest_strict_deduped_size_safe.parquet`
-- `sn34_discriminator/artifacts/manifests/block_b2_candidate_image_splits_size_safe.parquet`
+- Active default C.2 split: `sn34_discriminator/artifacts/manifests/block_b2_candidate_image_splits_size_safe.parquet`
 - `sn34_discriminator/artifacts/manifests/b2_validation_slices/`
 - `sn34_discriminator/runs/experiments/frozen_probe_dinov3_b_block_b_candidate/`
 - `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/`
@@ -230,9 +230,10 @@ Task:
 
 - Extend DINO package export to include calibration.
 - Prefer folding temperature and bias into the final linear head.
-- For two-class logits `z = W*x + b`, calibrated logits are `z_cal = (z + bias_calib) / T`.
+- Current project calibrator convention is `z_cal = z / T + bias_calib`.
 - Fold with `W_new = W / T`.
-- Fold with `b_new = (b + bias_calib) / T`.
+- Fold with `b_new = b / T + bias_calib`.
+- Legacy/pre-scale convention `(z + bias_calib) / T` is supported only when explicitly requested.
 - After folding, the package returns calibrated logits without a separate calibrator import.
 - If folding is not possible for a future architecture, include `calibrator.safetensors` and load it inside package model.
 - Ensure submitted package imports only allowed libraries.
@@ -475,14 +476,76 @@ Calibration rule:
 - Calibration is per `(resolution, head_mode, tuning_mode)` triple.
 - A calibrator fitted at `224` frozen-CLS is invalid for `384` MAC-LayerNorm or `448` MIL.
 
+### 6.A C.2 Training Defaults
+
+Apply to every C.2 run unless the run report explicitly justifies a deviation.
+
+Optimizer:
+
+- Use AdamW with `betas=(0.9, 0.999)` and `eps=1e-8`.
+- Frozen probe/head training uses weight decay `0.05` on Linear/Conv weights only.
+- Full fine-tune in Block F uses weight decay `0.02` on Linear/Conv weights only, matching the stronger NTIRE 2026 full-FT prior.
+- Use parameter groups.
+- Set weight decay `0.0` for all bias parameters, LayerNorm/norm parameters, and register-token parameters.
+
+Learning rate and checkpointing:
+
+- Frozen probe and LayerNorm-only: head LR `1e-3`.
+- Block F full fine-tune: backbone LR `1e-5`, head LR `1e-3`.
+- Use linear warmup, then cosine decay.
+- Scale LR with effective batch size only when the run report records the scaling rule.
+- Save best checkpoint by calibrated validation SN34, not raw SN34, val loss, AUC, or accuracy.
+- Calibrate on the calibration split at every eval epoch before deciding the best checkpoint.
+- Early-stop with patience `2` on calibrated SN34 when running multi-epoch local experiments.
+
+Precision and gradients:
+
+- Use `torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16)` for CUDA training.
+- Do not use fp16 for DINOv3.
+- Clip gradient norm at `1.0` before `optimizer.step`.
+- Use gradient accumulation when local micro-batch is small; target effective batch `16` for local C.2 when feasible.
+- Skip optimizer step if grad norm is non-finite and log skipped-step count.
+- If VRAM-bound at `384`, `448`, or `512`, enable backbone gradient checkpointing.
+- Do not enable `torch.compile` during initial debugging. If enabled later, re-run parity and reject if logits change beyond fp32 <= `1e-3`.
+
+Logging required per epoch:
+
+- Train loss components: CE, focal, Brier, optional AUC/KL/feature-consistency terms.
+- Validation and calibration: SN34, MCC, Brier, ECE, real FPR, synthetic FNR, semisynthetic FNR.
+- Grad norm pre-clip, skipped-step count, LR, effective batch size, precision mode, and VRAM peak.
+
+### 6.B DataLoader Defaults
+
+- Default `num_workers=4` for CUDA local runs; fall back to `2` if CPU/RAM bound.
+- Use `pin_memory=True` on CUDA.
+- Use `persistent_workers=True` only when `num_workers > 0`.
+- Use `prefetch_factor=2` only when `num_workers > 0`.
+- Use `shuffle=False` when a sampler is provided.
+- Do not hard-require `multiprocessing_context="spawn"` unless workers touch CUDA.
+- For C.2.3 hard sampling, prefer `torch.utils.data.WeightedRandomSampler` with `replacement=True` and `num_samples=len(dataset)` per epoch.
+- Never recompute SHA256 or pHash per epoch; read them from manifest columns.
+
+### 6.C Required Tests Before C.2 Locks A Winner
+
+Add `sn34_discriminator/tests/` and keep these tests green before any C.2 stage winner is locked:
+
+- `test_calibrator_fold.py`: verifies current project convention `W_new = W / T`, `b_new = b / T + bias_calib` against explicit head plus calibrator logits.
+- `test_hard_bucket_sampler.py`: verifies family cap <= `25%`, dataset cap <= `30%`, and class balance within +/- `5%` over sampled batches.
+- `test_head_modes.py`: verifies `cls`, `mac`, `attn_pool`, and `mil_topk` output shape `(B,2)`, finite logits, and correct top-k formula at `224`, `288`, `384`, `448`, and `512`.
+- `test_forensic_loss.py`: verifies focal+Brier+label smoothing has finite gradients and matches a fixed reference batch.
+- `test_resolution_logit_parity.py`: verifies training-path versus package-path logits at locked resolution within fp32 <= `1e-3` and bf16 <= `5e-3`.
+
 ### C.2.0 Resolution Sweep
 
 Task:
 
 - Add `sn34_discriminator/src/sn34disc/evaluation/resolution_sweep.py`.
 - Use the locked frozen-CLS DINOv3-L baseline weights.
-- Evaluate `224`, `288`, `384`, and `448` on the size-safe candidate validation split.
+- Evaluate `224`, `288`, `384`, `448`, and `512` on the size-safe candidate validation split.
 - Do not use `488` or any non-multiple-of-16 resolution for ViT/16.
+- Compare resize strategies: `center_crop`, `squish`, and `random_resized_crop`.
+- `squish` means direct resize to the target square size while ignoring aspect ratio; it preserves full image content and is a serious forensic candidate.
+- The selected resize strategy must be mirrored exactly in package `model.py`.
 - Re-fit calibrator per resolution on the balanced calibration split.
 - Measure calibrated SN34, MCC, Brier, ECE, real FPR, synthetic FNR, semisynthetic FNR, and per-batch inference time.
 - For any resolution that survives local validation, run GASBench debug end-to-end and capture `batch_inference_time_ms` and `inference_time_ms`.
@@ -492,7 +555,7 @@ Acceptance:
 - Lock a resolution only if calibrated SN34 improves over the baseline, Brier does not regress by more than `0.005`, and GASBench debug runtime margin is >= `25%`.
 - Expected default target is `384`.
 - Aggressive target is `448`.
-- `512` is a later specialist branch only; do not make it the first C.2 package target.
+- `512` is a serious candidate because NTIRE 2026 winners used it, but it is accepted only if GASBench batched runtime and calibration pass. It is not mandatory.
 
 ### C.2.1 Forensic Loss Gamma Sweep
 
@@ -522,12 +585,33 @@ Task:
 - L4 heavy: JPEG q about `50`, noise sigma about `0.05`, color jitter about +/- `20%`, and light geometric distortion.
 - Train at L2 default first; evaluate L1-L4 separately.
 - Keep calibration fitting clean unless explicitly calibrating a distorted deployment path.
+- Add optional `--augmix` only after base L1-L4 augmentation works.
+- AugMix starts with canonical defaults `m=3`, `w=3`, `d=-1` unless a specific run cites a different source.
+- Sweep `m=6` only if AugMix is selected as a real C.2 candidate and the previous report justifies extra tuning.
 
 Acceptance:
 
 - Train report records augmentation policy version and per-level probabilities.
 - L2/L3/L4 improve `val_distorted` SN34 without regressing `val_static` by more than `0.03` SN34.
 - Augmentation is disabled for normal calibration fitting.
+
+### C.2.2b Pairwise Distortion Consistency
+
+This is LPT-inspired from `arXiv:2604.12307`, but C.2 borrows only the pairwise consistency idea. Do not add LoRA here; LoRA stays in Block F.
+
+Task:
+
+- For each training image `x`, create a distorted view `x_hat` with the locked L2/L3 augmentation.
+- Forward clean `x` to `logits_clean`.
+- Forward distorted `x_hat` to `logits_distorted`.
+- Add KL consistency between `softmax(logits_clean)` and `softmax(logits_distorted)` with `alpha_kl=0.5`.
+- Optional feature MSE is allowed only if pooled features are exposed cleanly; start `beta_feature=0.25`.
+- Cost is about `2x` forward per step; halve local effective batch if VRAM-bound.
+
+Acceptance:
+
+- Pairwise consistency is optional and accepted only if calibrated SN34 improves and Brier does not worsen versus the single-forward baseline.
+- Report KL loss, optional feature MSE, effective batch size, and runtime impact.
 
 ### C.2.3 Hard-Bucket Sampler With Family Diversity
 
@@ -551,16 +635,16 @@ Acceptance:
 
 Task:
 
-- Extend `models/dinov3_binary.py` with `head_mode={cls, mean_patch, mac, mil_topk}`.
+- Extend `models/dinov3_binary.py` with `head_mode={cls, mean_patch, mac, attn_pool, mil_topk}`.
 - MAC: concat CLS, mean register tokens if present, and mean patch tokens; then LayerNorm and small Linear/MLP head.
+- Attention pooling: learned lightweight query/attention pooling over patch tokens, fused with global logits.
 - MIL top-k: apply shared Linear(D -> 2) to patch tokens, rank by synthetic probability/logit, average top-k patch logits, and fuse with CLS/MAC logit.
 - Use `k = max(8, ceil(0.1 * N_patches))`.
-- Optional `patch_attn` can be added only after `cls`, `mac`, and `mil_topk` are working.
 - Respect DINOv3 token layout: token `0` is CLS, next `num_register_tokens` are register tokens if present, remaining tokens are patches.
 
 A/B order:
 
-- Run `cls` baseline, then `mac`, then `mil_topk` at the locked resolution/loss/sampler.
+- Run `cls` baseline, then `mean_patch`/`mac`, then `attn_pool`, then `mil_topk` at the locked resolution/loss/sampler.
 - Lock by calibrated SN34 plus critical-bucket behavior.
 - If MAC wins aggregate SN34 but MIL reduces face-swap FNR by >= `5` percentage points without Brier regression, prefer MIL.
 
@@ -627,6 +711,8 @@ Task:
 - Batch size likely <= `4` on local RTX 3070 Laptop GPU; larger batches are deferred to Block F.
 - Log to MLflow.
 - Record manifest path, manifest sha256, code git commit, and locked config.
+- If high resolution is VRAM-bound, use gradient checkpointing before reducing resolution.
+- Do not use `torch.compile` for the first clean run; if used later, re-run parity and logit-difference gates.
 
 Acceptance:
 
@@ -651,6 +737,8 @@ Thresholds:
 - FaceDisguiseDB FPR <= `3%`.
 - Overall real FPR <= `4%`.
 - If a B.2 slice is skipped due low row count, record that explicitly and do not pretend the gate passed.
+- Bootstrap calibrated SN34 with `1000` resamples and report median, p2.5, and p97.5.
+- A candidate is clearly better only if candidate p2.5 exceeds baseline p97.5. If intervals overlap, retest or require more data before locking.
 
 ### C.2.10 Leave-One-Generator-Out
 
@@ -677,7 +765,10 @@ Acceptance:
 
 - Brier and ECE improve.
 - Calibrated SN34 does not regress materially.
-- Calibrator can be folded into the head: `W_new = W / T`, `b_new = (b + bias_calib) / T`.
+- Calibrator can be folded into the head with the current project convention: `W_new = W / T`, `b_new = b / T + bias_calib`.
+- Save a 15-bin reliability table and diagram for every final C.2 candidate.
+- Reject calibrator if temperature is outside `[0.5, 2.0]` or absolute bias exceeds `1.0`, unless a report explicitly justifies the exception.
+- If logits are clipped before softmax, use the same `[-15, 15]` clipping in training, evaluation, and package code.
 
 ### C.2 Exit Gate
 
@@ -732,6 +823,10 @@ Acceptance:
 - Package works under wiped HF cache.
 - Train-package parity runs at the candidate's locked resolution, not at default `224`.
 - A second parity run is required after calibrator folding to prove the folded head still matches calibrated training logits within fp32 <= `1e-3` and bf16 <= `5e-3`.
+- Package `model.py` accepts uint8 NCHW image input and emits raw `[B,2]` logits, never softmax probabilities.
+- Package `model.py` internally resizes to the locked resolution if needed, rather than assuming external wrappers will never drift.
+- Package preflight runs batch sizes `1`, `8`, and `32`.
+- Package preflight checks deterministic forward on identical input: fp32 diff <= `1e-7`, bf16 diff <= `1e-4`.
 
 ### D.3 ZIP And Manifest
 
@@ -855,6 +950,11 @@ Infrastructure tasks:
 - Use DVC/manifest hashes.
 - Track GPU cost.
 - Export only merged/package-safe weights.
+- Add `sn34_discriminator/scripts/rent_box_setup.sh` before rental: install `uv`, create environment, install pinned deps, configure HF/DVC cache, run determinism self-test, and run FSDP2 toy backward self-test.
+- Add `sn34_discriminator/scripts/rent_box_smoke.sh`: run the locked C.2 winner config for `100` steps and assert loss decreases and gradients stay finite.
+- Add or maintain `uv.lock` for the rented box environment.
+- Add `artifacts/reports/rent_cost_<run_id>.json` with GPU type, GPU count, price per hour, timestamps, total cost, run id, and candidate config sha256.
+- Optional Block F only: `bitsandbytes` 8-bit AdamW behind `--optimizer adamw_8bit`; submitted package must never import `bitsandbytes`.
 
 F Gate:
 
@@ -963,8 +1063,8 @@ Weekly gate:
 
 A.1 leftovers:
 
-1. Wire calibrator embedding/folding in package export using `W_new = W / T`, `b_new = (b + bias_calib) / T`.
-2. Confirm future C.2 runs use the size-safe B.2 split by default.
+1. Wire calibrator embedding/folding in package export using current project convention `W_new = W / T`, `b_new = b / T + bias_calib`.
+2. Make the size-safe B.2 split the only default manifest in `train_frozen_probe.py` and all C.2 entrypoints. Move old non-size-safe split parquets to `sn34_discriminator/artifacts/manifests/_deprecated/` or hard-block their use behind an explicit `--allow-deprecated-manifest` flag. Record the deprecation in `data_registry.jsonl`.
 3. Add FSDP2 scaffold stub at `training/distributed.py` with a 2-step toy backward self-test.
 
 B.2 leftovers that can run in parallel with C.2.0:
@@ -978,33 +1078,34 @@ C.2 sequential execution:
 
 8. Add C.2.0 resolution sweep evaluator. Lock resolution by calibrated SN34 and GASBench debug runtime margin.
 9. Add C.2.1 forensic loss gamma sweep. Lock loss config.
-10. Add C.2.2 hierarchical augmentation L1-L4. Lock augmentation policy.
-11. Add C.2.3 family-diverse hard-bucket sampler. Lock sampler on/off.
-12. Add C.2.4 head mode A/B: `cls -> mac -> mil_topk`, optional `patch_attn` later. Lock head.
-13. Add C.2.5 GenD LayerNorm-only A/B. Lock tuning mode.
-14. Add C.2.7 SWA/EMA optional stabilizer. Lock only if it helps.
-15. Train C.2.8 DINOv3-L candidate v2 with all locked configs.
-16. Run C.2.9 multi-slice validation against numerical thresholds.
-17. Run C.2.10 Leave-One-Generator-Out evaluation.
-18. Run C.2.11 calibration at locked `(resolution, head_mode, tuning_mode)` and fold or embed calibrator.
+10. Add C.2.2 hierarchical augmentation L1-L4 and canonical AugMix optional branch. Lock augmentation policy.
+11. Add C.2.2b pairwise distortion consistency. Keep optional; reject if Brier/SN34 worsens.
+12. Add C.2.3 family-diverse hard-bucket sampler. Lock sampler on/off.
+13. Add C.2.4 head mode A/B: `cls -> mac -> attn_pool -> mil_topk`. Lock head.
+14. Add C.2.5 GenD LayerNorm-only A/B. Lock tuning mode.
+15. Add C.2.7 SWA/EMA optional stabilizer. Lock only if it helps.
+16. Train C.2.8 DINOv3-L candidate v2 with all locked configs.
+17. Run C.2.9 multi-slice validation with bootstrap CI.
+18. Run C.2.10 Leave-One-Generator-Out evaluation.
+19. Run C.2.11 calibration at locked `(resolution, head_mode, tuning_mode)` and fold or embed calibrator.
 
 Block D:
 
-19. Export packaged candidate at locked resolution with folded or embedded calibrator.
-20. Run package preflight: offline, fp32, bf16, golden logits, no-NaN/no-Inf.
-21. Run train-package parity at locked resolution and again after calibrator folding.
-22. ZIP and manifest with resolution/head/tuning/calibrator metadata.
+20. Export packaged candidate at locked resolution with folded or embedded calibrator.
+21. Run package preflight: offline, fp32, bf16, golden logits, no-NaN/no-Inf, batch sizes `1/8/32`.
+22. Run train-package parity at locked resolution and again after calibrator folding.
+23. ZIP and manifest with resolution/head/tuning/calibrator metadata.
 
 Block E:
 
-23. Run GASBench debug.
-24. Run GASBench small.
-25. Run GASBench GAS-Station-only.
-26. Run GASBench full only if 23-25 are clean.
+24. Run GASBench debug.
+25. Run GASBench small.
+26. Run GASBench GAS-Station-only.
+27. Run GASBench full only if 24-26 are clean.
 
 Stop:
 
-27. Stop and report. Do not rent GPU until user explicitly approves Block F based on the report.
+28. Stop and report. Do not rent GPU until user explicitly approves Block F based on the report.
 
 ## 14. What Not To Do Next
 
@@ -1037,6 +1138,14 @@ Do not ship `488` or any non-multiple-of-16 resolution to a ViT/16 backbone.
 Do not skip per-resolution recalibration when changing resolution.
 
 Do not include `peft` in submitted package code for LayerNorm-only, LoRA, or Effort-style experiments.
+
+Do not remove `peft` from the training environment solely because package code cannot import it. Training may use PEFT; submitted `model.py` must not import PEFT, and LoRA must be merged/exported before packaging.
+
+Do not lock AugMix to non-canonical parameters without provenance. Start with `m=3`, `w=3`, `d=-1`; sweep `m=6` only after AugMix proves useful.
+
+Do not make `512` mandatory. Include it in the resolution sweep and accept it only if calibrated SN34 and GASBench batched runtime pass.
+
+Do not add DeepSpeed, Lightning, DALI, FFCV, manual FlashAttention/xformers, or WebDataset/streaming loaders for the first C.2 package.
 
 ## 15. Current Best Baseline To Beat
 

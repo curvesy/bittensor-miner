@@ -10,6 +10,7 @@ from safetensors.torch import load_file
 from transformers import AutoConfig, AutoImageProcessor, AutoModel
 
 from sn34disc.data.common import write_json
+from sn34disc.data.manifest_policy import DEFAULT_C2_SPLIT_MANIFEST
 from sn34disc.training.determinism import configure_determinism, determinism_report
 from sn34disc.training.train_frozen_probe import build_dataloader
 
@@ -96,7 +97,7 @@ def main() -> int:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=Path("sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits_size_safe.parquet"),
+        default=DEFAULT_C2_SPLIT_MANIFEST,
     )
     parser.add_argument(
         "--package-dir",

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import read_table, write_json
+from .manifest_policy import DEFAULT_B2_CACHE_MANIFEST
 
 
 def _clean_weeks(values: object) -> list[str]:
@@ -81,7 +82,7 @@ def main() -> int:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=Path("sn34_discriminator/artifacts/manifests/block_b_cached_images_manifest_strict_deduped_size_safe.parquet"),
+        default=DEFAULT_B2_CACHE_MANIFEST,
     )
     parser.add_argument(
         "--cache-dir",

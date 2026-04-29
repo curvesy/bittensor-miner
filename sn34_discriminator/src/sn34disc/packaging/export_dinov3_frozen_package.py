@@ -9,6 +9,7 @@ import yaml
 from huggingface_hub import snapshot_download
 from transformers import AutoConfig, AutoImageProcessor
 
+from sn34disc.calibration.fold import fold_calibrator_files
 from sn34disc.packaging.common import sha256_file, write_json
 
 
@@ -103,6 +104,8 @@ def export_package(
     revision: str | None = None,
     token: bool | str = True,
     local_files_only: bool = True,
+    calibrator_safetensors: Path | None = None,
+    calibrator_convention: str = "post_scale_bias",
 ) -> dict[str, object]:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -120,7 +123,27 @@ def export_package(
     preprocessor_path = _copy_snapshot_file(snapshot, "preprocessor_config.json", output_dir / "preprocessor_config.json")
     backbone_path = _copy_snapshot_file(snapshot, "model.safetensors", output_dir / "backbone.safetensors")
     head_path = output_dir / "head.safetensors"
-    shutil.copy2(head_safetensors, head_path)
+    calibrator_fold_report = None
+    if calibrator_safetensors is None:
+        shutil.copy2(head_safetensors, head_path)
+        calibrator_mode = "none"
+    else:
+        fold_result = fold_calibrator_files(
+            head_safetensors,
+            calibrator_safetensors,
+            head_path,
+            convention=calibrator_convention,
+        )
+        calibrator_mode = "folded_head"
+        calibrator_fold_report = {
+            "temperature": fold_result.temperature,
+            "bias": fold_result.bias,
+            "convention": fold_result.convention,
+            "folded_weight_key": fold_result.folded_weight_key,
+            "folded_bias_key": fold_result.folded_bias_key,
+            "max_abs_diff": fold_result.max_abs_diff,
+            "calibrator_safetensors": str(calibrator_safetensors),
+        }
     model_py = output_dir / "model.py"
     model_py.write_text(MODEL_TEMPLATE, encoding="utf-8")
     config = {
@@ -139,6 +162,8 @@ def export_package(
             "image_mean": spec["image_mean"],
             "image_std": spec["image_std"],
             "backbone_file": "backbone.safetensors",
+            "calibrator_mode": calibrator_mode,
+            "calibrator_convention": calibrator_convention,
         },
     }
     config_yaml = output_dir / "model_config.yaml"
@@ -152,6 +177,9 @@ def export_package(
         "preprocessor_config_json": str(preprocessor_path),
         "backbone_safetensors": str(backbone_path),
         "head_safetensors": str(head_path),
+        "source_head_safetensors": str(head_safetensors),
+        "calibrator_mode": calibrator_mode,
+        "calibrator_fold": calibrator_fold_report,
         "model_py": str(model_py),
         "model_config_yaml": str(config_yaml),
         "image_mean": spec["image_mean"],
@@ -178,8 +206,23 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--allow-download", action="store_true")
+    parser.add_argument("--calibrator", type=Path, default=None)
+    parser.add_argument(
+        "--calibrator-convention",
+        choices=["post_scale_bias", "pre_scale_bias"],
+        default="post_scale_bias",
+        help="post_scale_bias matches LogitCalibrator: logits / T + bias",
+    )
     args = parser.parse_args()
-    report = export_package(args.model_name, args.head, args.output_dir, revision=args.revision, local_files_only=not args.allow_download)
+    report = export_package(
+        args.model_name,
+        args.head,
+        args.output_dir,
+        revision=args.revision,
+        local_files_only=not args.allow_download,
+        calibrator_safetensors=args.calibrator,
+        calibrator_convention=args.calibrator_convention,
+    )
     if args.report:
         write_json(args.report, report)
     print(f"exported offline DINO package: {args.output_dir}")

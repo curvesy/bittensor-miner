@@ -370,16 +370,19 @@ Current C.2 rule:
 
 Do not jump straight from frozen probe to one giant training run. Use sequential greedy locking:
 
-1. Run resolution sweep at `224`, `288`, `384`, `448`.
+1. Run resolution sweep at `224`, `288`, `384`, `448`, `512`.
 2. Recalibrate per resolution.
-3. Lock resolution by calibrated SN34, Brier/ECE, and GASBench batched inference.
-4. Run focal gamma sweep only after resolution is locked.
-5. Add hierarchical augmentation only after the loss gate is clear.
-6. Add family-diverse hard sampler before head/tuning comparisons.
-7. Compare `cls`, `mac`, and `mil_topk`; patch-aware heads are mandatory to test.
-8. Compare frozen versus LayerNorm-only tuning.
-9. Add SWA/EMA only as an optional stabilizer.
-10. Do not run a combinatorial grid.
+3. Compare resize strategy: `center_crop`, `squish`, `random_resized_crop`.
+4. Lock resolution and resize strategy by calibrated SN34, Brier/ECE, and GASBench batched inference.
+5. Run focal gamma sweep only after resolution is locked.
+6. Add hierarchical augmentation only after the loss gate is clear.
+7. Test canonical AugMix `m=3,w=3,d=-1` only as an optional augmentation ablation.
+8. Test pairwise distortion consistency only after base augmentation is stable.
+9. Add family-diverse hard sampler before head/tuning comparisons.
+10. Compare `cls`, `mac`, `attn_pool`, and `mil_topk`; patch-aware heads are mandatory to test.
+11. Compare frozen versus LayerNorm-only tuning.
+12. Add SWA/EMA only as an optional stabilizer.
+13. Do not run a combinatorial grid.
 
 1. Accept license for selected DINOv3 checkpoint.
 2. Start with `facebook/dinov3-vitl16-pretrain-lvd1689m` if hardware supports it.
@@ -395,19 +398,23 @@ Do not jump straight from frozen probe to one giant training run. Use sequential
 12. Implement CLS plus mean patch head.
 13. Implement token-ranked pooling.
 14. Implement MAC head: CLS, register summary, mean patch, token-ranked summary.
-15. Implement MIL top-k head: patch logits, top-k suspicious patches, mean top-k aggregation, global-logit fusion.
-16. Read `num_register_tokens` from config when available.
-17. Do not assume every checkpoint has register tokens.
-18. Train only the head first.
-19. Use balanced sampler from Step 5.
-20. Upgrade sampler to preserve generator-family diversity before hard-bucket oversampling.
-21. Use moderate distortions from GASBench/DeeperForensics constants when present.
-22. Sweep focal gamma `1.0`, `1.5`, `2.0`; choose by calibrated SN34.
-23. Train 1 to 3 epochs for first baseline.
-24. Validate on static, recent GAS, old GAS, semisynthetic, distorted, and generator-holdout splits.
-25. Fit calibrator after training and refit when resolution/head/tuning changes.
-26. Render offline package with hard-coded preprocessing.
-27. Run preflight, train-package parity at locked resolution, debug, small, and gasstation-only before any push decision.
+15. Implement attention pooling head over patch tokens.
+16. Implement MIL top-k head: patch logits, top-k suspicious patches, mean top-k aggregation, global-logit fusion.
+17. Read `num_register_tokens` from config when available.
+18. Do not assume every checkpoint has register tokens.
+19. Train only the head first.
+20. Use balanced sampler from Step 5.
+21. Upgrade sampler to preserve generator-family diversity before hard-bucket oversampling.
+22. Use moderate distortions from GASBench/DeeperForensics constants when present.
+23. Sweep focal gamma `1.0`, `1.5`, `2.0`; choose by calibrated SN34.
+24. Use AdamW parameter groups: no weight decay on bias/norm/register tokens.
+25. Use bf16 autocast on CUDA, grad clipping `1.0`, warmup plus cosine decay, and save-best by calibrated SN34.
+26. Train 1 to 3 epochs for first baseline.
+27. Validate on static, recent GAS, old GAS, semisynthetic, distorted, and generator-holdout splits.
+28. Bootstrap calibrated SN34 with 1000 resamples before declaring a winner.
+29. Fit calibrator after training and refit when resolution/head/tuning changes.
+30. Render offline package with hard-coded preprocessing.
+31. Run preflight, train-package parity at locked resolution, debug, small, and gasstation-only before any push decision.
 
 DINO processor inspection:
 

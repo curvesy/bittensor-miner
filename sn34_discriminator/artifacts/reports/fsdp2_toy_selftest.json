@@ -1,0 +1,6 @@
+{
+  "device": "cpu",
+  "note": "FSDP2 toy backward is intended for the rental CUDA box.",
+  "reason": "cuda_unavailable",
+  "status": "skip"
+}

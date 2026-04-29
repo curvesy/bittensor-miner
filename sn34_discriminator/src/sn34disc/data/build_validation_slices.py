@@ -9,6 +9,7 @@ import pandas as pd
 
 from .common import manifest_hash, read_table, write_json, write_parquet
 from .dedupe_images import detect_split_leakage
+from .manifest_policy import DEFAULT_B2_VALIDATION_SLICE_DIR, DEFAULT_C2_SPLIT_MANIFEST
 
 
 def _false_mask(df: pd.DataFrame) -> pd.Series:
@@ -164,12 +165,12 @@ def main() -> int:
     parser.add_argument(
         "--split-manifest",
         type=Path,
-        default=Path("sn34_discriminator/artifacts/manifests/block_b_candidate_image_splits_size_safe.parquet"),
+        default=DEFAULT_C2_SPLIT_MANIFEST,
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("sn34_discriminator/artifacts/manifests/validation_slices"),
+        default=DEFAULT_B2_VALIDATION_SLICE_DIR,
     )
     parser.add_argument(
         "--report",

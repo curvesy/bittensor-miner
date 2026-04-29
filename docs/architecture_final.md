@@ -178,13 +178,15 @@ Proof-only DINOv3-B runs are not final candidate evidence if synthetic coverage 
 Candidate DINOv3 runs require broader pure synthetic coverage before any serious push decision.
 Input resolution starts at `288`.
 Cheaper baseline may use `224` or `256`.
-High-resolution expert tests `384` before `448`.
+High-resolution expert tests `384`, `448`, and gated `512`.
 Use dimensions divisible by patch size `16`.
-Do not use `488` for ViT/16; use clean multiples such as `288`, `384`, `448`, or later `512`.
+Do not use `488` for ViT/16; use clean multiples such as `288`, `384`, `448`, or `512`.
 Resolution is not selected by training GPU size.
 Resolution is selected by calibrated SN34, Brier/ECE, train-package parity, and GASBench batched inference.
 Every accepted inference resolution has its own calibrator.
 Changing resolution invalidates prior train-package parity and calibration.
+Compare resize strategies: center crop, squish/direct resize, and random resized crop.
+The selected resize strategy must be mirrored exactly in package code.
 
 ## DINOv3 Feature Design
 Use CLS token.
@@ -198,6 +200,7 @@ Keep the head small.
 Use dropout only during training.
 Remove or disable dropout during eval.
 Compare CLS-only, CLS plus mean patch, and MAC head.
+Compare attention pooling as a separate head mode.
 Compare MAC against MIL top-k before locking the final C.2 head.
 MIL top-k applies a shared patch classifier, ranks patches by synthetic evidence, averages the top `max(8, ceil(0.1 * N_patches))`, and fuses patch evidence with global logits.
 Keep the simplest head that wins validation SN34.
@@ -288,7 +291,9 @@ Reject calibrator if SN34 worsens.
 Reject calibrator if it increases overconfidence on hard false positives or false negatives.
 Calibration is per `(resolution, head_mode, tuning_mode)`.
 A calibrator fitted for one resolution or head is invalid after resolution/head/tuning changes.
-Fold calibrator into a linear head with `W_new = W / T` and `b_new = (b + bias_calib) / T` when mathematically compatible.
+Current project calibrator computes `z_cal = z / T + bias_calib`.
+Fold this convention into a linear head with `W_new = W / T` and `b_new = b / T + bias_calib` when mathematically compatible.
+Use the older pre-scale formula `b_new = (b + bias_calib) / T` only for calibrators explicitly saved with that convention.
 
 ## Distortion Curriculum
 Day-0 verification must grep `gasbench/src/gasbench/` for explicit augmentation constants.
@@ -318,6 +323,32 @@ Do not destroy forensic signal early.
 For the next C.2 path, implement L1 clean, L2 mild, L3 moderate, and L4 heavy using `torchvision.transforms.v2` where available.
 Start with L2 default for training and keep normal calibration clean.
 Accept augmentation only if distorted-slice SN34 improves without clean-slice SN34 regressing by more than `0.03`.
+AugMix is optional and starts from canonical defaults `m=3`, `w=3`, `d=-1`.
+Only sweep non-canonical AugMix values such as `m=6` after AugMix proves useful.
+Pairwise distortion consistency is optional and LPT-inspired: forward clean and distorted views, add KL consistency, and reject if calibrated SN34 or Brier worsens.
+
+## C.2 Training Defaults
+Use AdamW with `betas=(0.9, 0.999)` and `eps=1e-8`.
+Use parameter groups for weight decay.
+Apply weight decay to Linear/Conv weights only.
+Use no weight decay on bias, LayerNorm/norm, and register-token parameters.
+Use `weight_decay=0.05` for frozen/head local training.
+Use `weight_decay=0.02` for Block F full fine-tune.
+Use `torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16)` on CUDA.
+Do not use fp16 for DINOv3.
+Clip gradient norm at `1.0`.
+Use gradient accumulation when local micro-batch is small.
+Save best checkpoints by calibrated SN34.
+Use gradient checkpointing when high resolution is VRAM-bound.
+Do not use `torch.compile` before a clean non-compiled run and parity check.
+
+## C.2 DataLoader Defaults
+Default to `num_workers=4` on CUDA and reduce to `2` if CPU/RAM bound.
+Use `pin_memory=True` on CUDA.
+Use `persistent_workers=True` only when `num_workers > 0`.
+Use `prefetch_factor=2` only when `num_workers > 0`.
+Use `shuffle=False` when sampler is active.
+Do not recompute SHA256 or pHash per epoch.
 
 ## C.2 Sequential Greedy Search Architecture
 Do not sweep resolution, loss, sampler, head, tuning mode, and SWA jointly.
