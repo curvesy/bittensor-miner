@@ -1,0 +1,14 @@
+{
+  "findings": [],
+  "imports": [
+    "math",
+    "pathlib",
+    "safetensors.torch",
+    "torch",
+    "torch.nn",
+    "torch.nn.functional",
+    "transformers"
+  ],
+  "model_py": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/model.py",
+  "status": "pass"
+}

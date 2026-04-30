@@ -1,0 +1,15 @@
+{
+  "files": [
+    "backbone.safetensors",
+    "config.json",
+    "model.py",
+    "model_config.yaml",
+    "preprocessor_config.json",
+    "trainable_params.safetensors"
+  ],
+  "package_dir": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288",
+  "status": "pass",
+  "zip_path": "artifacts/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288.zip",
+  "zip_sha256": "4e76e7896e198005abbdb9976497a114a9ed334b11aebbbe214c90944f695346",
+  "zip_size_bytes": 1126658176
+}

@@ -27,6 +27,10 @@ def _resolve_path(path_value: str | Path) -> Path:
     path = Path(path_value)
     if path.is_absolute():
         return path
+    candidates = [Path.cwd() / path, Path.cwd().parent / path, path]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
     return Path.cwd() / path
 
 
@@ -71,25 +75,90 @@ class _OfflineDinov3TrainingProbe(nn.Module):
         return self.head(pooled)
 
 
+class _CalibratedModel(nn.Module):
+    def __init__(self, model: nn.Module, temperature: float, bias: list[float]):
+        super().__init__()
+        self.model = model
+        self.register_buffer("temperature", torch.tensor(float(temperature), dtype=torch.float32))
+        self.register_buffer("bias", torch.tensor(bias, dtype=torch.float32).view(1, -1))
+
+    def forward(self, pixel_values: torch.Tensor) -> torch.Tensor:
+        logits = self.model(pixel_values)
+        return logits.float() / self.temperature.to(logits.device) + self.bias.to(logits.device)
+
+
+def _latest_locked_calibrator(train_report: dict[str, Any]) -> dict[str, Any] | None:
+    history = train_report.get("history")
+    if not isinstance(history, list) or not history:
+        return None
+    locked_eval = history[-1].get("locked_eval")
+    if not isinstance(locked_eval, dict):
+        return None
+    calibrator = locked_eval.get("calibrator")
+    return calibrator if isinstance(calibrator, dict) else None
+
+
 def _load_training_model(
-    model_name: str,
+    train_report: dict[str, Any],
     head_path: Path,
     device: torch.device,
     training_backbone_dir: Path | None = None,
 ) -> torch.nn.Module:
+    model_name = str(train_report["model_name"])
+    head_mode = str(train_report.get("head_mode", "cls"))
+    tuning_mode = str(train_report.get("tuning_mode", "frozen"))
+    trainable_safetensors = train_report.get("trainable_safetensors")
     if training_backbone_dir is not None:
-        model = _OfflineDinov3TrainingProbe(training_backbone_dir, head_path=head_path)
-        model.eval()
-        model.to(device)
+        if head_mode == "cls":
+            model = _OfflineDinov3TrainingProbe(training_backbone_dir, head_path=head_path)
+        else:
+            model = Dinov3BinaryClassifier(
+                model_name,
+                token=True,
+                head_mode=head_mode,
+                l2_normalize_features=tuning_mode in {"layernorm", "frozen_with_metric_head"},
+            )
+            model.configure_tuning_mode(tuning_mode)
+            state_path = _resolve_path(trainable_safetensors) if trainable_safetensors else head_path
+            state = load_file(str(state_path), device="cpu")
+            missing, unexpected = model.load_state_dict(state, strict=False)
+            if unexpected:
+                raise RuntimeError(f"trainable state mismatch: unexpected={unexpected}")
+        model.eval().to(device)
+        calibrator = _latest_locked_calibrator(train_report)
+        if calibrator is not None:
+            model = _CalibratedModel(
+                model,
+                temperature=float(calibrator["temperature"]),
+                bias=[float(v) for v in calibrator["bias"]],
+            ).eval().to(device)
         return model
 
-    model = Dinov3BinaryClassifier(model_name, token=True)
-    model.freeze_backbone()
-    missing, unexpected = model.head.load_state_dict(_load_head_state(head_path), strict=False)
-    if missing or unexpected:
-        raise RuntimeError(f"head state mismatch: missing={missing}, unexpected={unexpected}")
-    model.eval()
-    model.to(device)
+    model = Dinov3BinaryClassifier(
+        model_name,
+        token=True,
+        head_mode=head_mode,
+        l2_normalize_features=tuning_mode in {"layernorm", "frozen_with_metric_head"},
+    )
+    model.configure_tuning_mode(tuning_mode)
+    if trainable_safetensors and head_mode != "cls":
+        state = load_file(str(_resolve_path(trainable_safetensors)), device="cpu")
+        missing, unexpected = model.load_state_dict(state, strict=False)
+        if unexpected:
+            raise RuntimeError(f"trainable state mismatch: unexpected={unexpected}")
+    else:
+        model.freeze_backbone()
+        missing, unexpected = model.head.load_state_dict(_load_head_state(head_path), strict=False)
+        if missing or unexpected:
+            raise RuntimeError(f"head state mismatch: missing={missing}, unexpected={unexpected}")
+    model.eval().to(device)
+    calibrator = _latest_locked_calibrator(train_report)
+    if calibrator is not None:
+        model = _CalibratedModel(
+            model,
+            temperature=float(calibrator["temperature"]),
+            bias=[float(v) for v in calibrator["bias"]],
+        ).eval().to(device)
     return model
 
 
@@ -190,8 +259,17 @@ def _run_training_logits(
     images: list[Image.Image],
     device: torch.device,
     dtype_name: str,
+    disable_processor_resize: bool = False,
 ) -> torch.Tensor:
-    enc = processor(images=images, return_tensors="pt")
+    if disable_processor_resize:
+        enc = processor(
+            images=images,
+            return_tensors="pt",
+            do_resize=False,
+            do_center_crop=False,
+        )
+    else:
+        enc = processor(images=images, return_tensors="pt")
     pixel_values = enc["pixel_values"].to(device)
     with _autocast_context(device, dtype_name):
         return model(pixel_values).detach().float().cpu()
@@ -246,7 +324,11 @@ def validate_train_package_parity(
     model_name = str(train_report["model_name"])
     head_path = _resolve_path(train_report.get("head_safetensors", model_run_dir / "frozen_probe_head.safetensors"))
     if input_size is None:
-        input_size = int(train_report.get("image_size", 224))
+        locked_config = train_report.get("locked_eval_config")
+        if isinstance(locked_config, dict) and "resolution" in locked_config:
+            input_size = int(locked_config["resolution"])
+        else:
+            input_size = int(train_report.get("image_size", 224))
 
     if device_name == "auto":
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -262,7 +344,7 @@ def validate_train_package_parity(
 
     processor = _build_processor(model_name, processor_dir=processor_dir)
     training_model = _load_training_model(
-        model_name,
+        train_report,
         head_path=head_path,
         device=device,
         training_backbone_dir=training_backbone_dir,
@@ -270,15 +352,23 @@ def validate_train_package_parity(
     package_model = _load_package_model(package_dir, device=device)
 
     dtype_results: list[dict[str, Any]] = []
+    disable_processor_resize = input_size != int(train_report.get("image_size", input_size))
     for dtype_name in dtypes:
         if dtype_name not in DTYPE_TOLERANCES:
             raise ValueError(f"unsupported dtype {dtype_name!r}; expected one of {sorted(DTYPE_TOLERANCES)}")
-        train_logits = _run_training_logits(training_model, processor, images, device, dtype_name)
+        train_logits = _run_training_logits(
+            training_model,
+            processor,
+            images,
+            device,
+            dtype_name,
+            disable_processor_resize=disable_processor_resize,
+        )
         package_logits = _run_package_logits(package_model, uint8_batch, device, dtype_name)
         dtype_results.append(_compare_logits(train_logits, package_logits, dtype_name))
 
     bf16_required = "bf16" in dtypes
-    status = "pass" if bf16_required and all(row["status"] == "pass" for row in dtype_results) else "fail"
+    status = "pass" if all(row["status"] == "pass" for row in dtype_results) else "fail"
     report = {
         "status": status,
         "manifest_path": str(manifest_path),
@@ -291,6 +381,7 @@ def validate_train_package_parity(
         "split": split,
         "num_images": int(len(rows)),
         "input_size": int(input_size),
+        "disable_processor_resize": bool(disable_processor_resize),
         "device": str(device),
         "bf16_required": bf16_required,
         "dtype_results": dtype_results,

@@ -50,8 +50,14 @@ Current locked local C.2 comparison path:
 - Current best local C.2 semisynthetic FNR: `0.046512`
 - Current best local C.2 report: `sn34_discriminator/runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/train_report.json`
 - Current best local C.2 trainable parameters: `108,549` / `303,137,797` (`0.0358%`)
+- Current C.2.11 calibration gate: passed for the DCPT L2 LayerNorm candidate. Temperature `0.726509`, bias `[+0.049239, -0.049239]`, validation SN34 `0.887507`, Brier `0.025732`, ECE `0.011378`.
+- Current C.2.11 diagnostics: `sn34_discriminator/artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish.json`
+- Current Block D package: `sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/`
+- Current Block D zip: `sn34_discriminator/artifacts/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288.zip`
+- Current Block D zip size: `1,126,658,176` bytes, below the `5GB` gate.
 - Hard-bucket plus LayerNorm fixed the previous semisynthetic-FNR weakness on the locked validation split.
 - DCPT L2 improved locked SN34 and the distorted/GAS-old weaknesses, but document robustness is now the main warning slice.
+- A document replay repair was attempted and rejected because it worsened documents, static, distorted, Brier, real FPR, and semisynthetic FNR.
 
 Correct scoring rule:
 
@@ -91,6 +97,19 @@ Current important artifacts:
 - `sn34_discriminator/runs/experiments/frozen_probe_dinov3_l_block_b_candidate/`
 - `sn34_discriminator/artifacts/reports/frozen_probe_dinov3_l_block_b_candidate_failure_buckets.json`
 
+Current validator/GASBench package constants:
+
+- Image batch size default: `32` (`gasbench/src/gasbench/config.py`).
+- Full image benchmark size: `55,000` images (`gasbench/src/gasbench/dataset/configs/image_datasets.yaml`).
+- Entrance exam timeout: `5,100` seconds.
+- Full benchmark timeout: `18,000` seconds per modality.
+- Image package input: uint8 NCHW tensors.
+- Image package output: raw logits `[B,2]`; never return softmax probabilities.
+- `model_config.yaml.dtype` can select `float32`, `float16/fp16`, or `bfloat16/bf16`.
+- GASBench casts model outputs to fp32 before scoring.
+- Evaluator is single-model/single-process inference; do not assume DDP/FSDP/tensor-parallel inside the evaluator.
+- Rental H100/A6000/A100 improves training throughput and branch exploration, but it does not change submitted package inference, ZIP size, batch-32, timeout, determinism, or calibration gates.
+
 ## 0.5 Verified 2026 References And Caveats
 
 These references guide the next local candidate path. They are not automatic truth for BitMind scoring; every borrowed recipe is re-gated by calibrated SN34.
@@ -99,6 +118,8 @@ These references guide the next local candidate path. They are not automatic tru
 - LOGER: `arXiv:2604.03558`. Uses local/global routes, multi-resolution vision foundation models, MIL top-k patch aggregation, dual-level supervision, and logit-space fusion.
 - NTIRE 2026 Robust Deepfake Detection report: `arXiv:2604.24163`. Confirms degradation training, foundation-model scaling, DINOv3-family solutions, dynamic/high-resolution training ideas, deep supervision, and SCL/drop-path style auxiliaries in top methods. Treat these as Block F or late C.2 candidate ideas, not as automatic local defaults.
 - HEDGE: `arXiv:2604.03555`. Uses heterogeneous routes: staged DINOv3, higher-resolution branch, MetaCLIP2 branch, logit-space fusion, and gating. Keep the idea, but do not build an ensemble before a single package is stable.
+- LPT: `arXiv:2604.12307`. Uses LoRA-based pairwise training with clean/distorted views and CE+KL+MSE-style consistency. This is the preferred Block F training loss direction because it is robustness-oriented without deliberately sharpening logits like focal loss.
+- Logit-shift calibration: `arXiv:2602.01973`. Fits a small scalar correction on target-style samples while keeping the detector frozen. The paper reports accuracy gains, not guaranteed Brier gains; treat it as high-EV and gate it locally by Brier, calibrated SN34, and slice regressions.
 - GenD: `arXiv:2508.06248`. LayerNorm-only adaptation with L2-normalized features is a cheap local branch. Caveat: its strongest setting relies on paired real/fake structure; BitMind data is mostly unpaired across generators, so treat it as an experiment, not a guaranteed lift.
 - Effort: `arXiv:2411.15633`, ICML 2025. Orthogonal/SVD subspace adaptation is real and promising, but more complex than GenD; defer until the simpler C.2 path has a package-worthy candidate.
 - DINOv3 cross-generator token ranking: `arXiv:2511.22471`. Patch tokens carry important authenticity signal; do not rely only on CLS/register summary tokens.
@@ -108,7 +129,11 @@ Important framing rule:
 
 - NTIRE-style methods often optimize ROC AUC. BitMind SN34 is `sqrt(MCC_norm^1.2 * Brier_norm^1.8)`, so calibration can dominate. A method that improves AUC but worsens Brier or ECE can lose SN34 and must be rejected.
 - High resolution is allowed by GASBench package config, but it must pass batched inference, calibration, and package parity gates. A rented H100/B200 for training does not remove validator/package inference constraints.
-- Renting H100/A6000/A100 improves training throughput and VRAM, not the submitted package contract. The first rental GPU candidate remains DINOv3-L; DINOv3-H/7B, MetaCLIP2, two-expert fusion, dynamic resolution, deep supervision, and LoRA-heavy branches are later only after DINOv3-L clears D/E gates.
+- Renting H100/A6000/A100 improves training throughput and VRAM, not the submitted package contract. The first rental GPU candidate remains DINOv3-L; DINOv3-H+, MetaCLIP2, two-expert fusion, dynamic resolution, deep supervision, and LoRA-heavy branches are later only after DINOv3-L clears D/E gates.
+- DINOv3-H+ at `512` is the preferred high-resolution scale candidate for Block F because it keeps package size and benchmark runtime realistic while exposing many more patch tokens than `288`.
+- A DINOv3-7B route is allowed only as a Block-F+ slot-3 ceiling experiment, likely at `288`, after cheaper DINOv3-L/H+/heterogeneous branches are stable. It is not excluded, but it must beat H+ by measured SN34/Brier and pass ZIP/runtime gates.
+- Do not make `1100` or arbitrary non-multiple-of-16 resolutions package defaults. If very high resolution is tested, use deterministic multiples of 16 such as `1024` or `1152`, and keep them research-only unless runtime, calibration, and package parity pass.
+- Current public BitMind leaderboard pressure is around `90%+` aggregate score with Brier near `0.021` on recent visible submissions. Treat this as motivation for Block F, not as a directly comparable local SN34 target because validator data is private and evolving.
 
 ## 1. Current Truth
 
@@ -174,14 +199,15 @@ Block C: Local research and training.
 
 - Status: started.
 - Done: DINOv3-B frozen probe, DINOv3-L frozen probe, calibration, failure buckets, forensic loss wiring, augmentation module/smoke, family-diverse hard-bucket sampler, patch-aware head modes, resolution/resize sweep, locked `288+squish` local eval path, and local head/sampler ablations.
-- Done now: C.2.5 GenD/LayerNorm-only A/B on the current best config.
-- Remaining immediate: C.2.9 multi-slice validation and C.2.10 LOGO/held-out-family evaluation for the LayerNorm winner.
-- Remaining after validation: optional SWA/EMA only if validation exposes instability, final calibration/package gate, and Block D export.
+- Done now: C.2.5 GenD/LayerNorm-only A/B, C.2.9 multi-slice validation, C.2.10 held-out-family evaluation, C.2.2c DCPT L2, document replay rejection, and C.2.11 calibration diagnostics.
+- Remaining immediate: Block D export with folded/embedded calibrator, package preflight, and train-package parity.
+- Remaining after Block D: Block E GASBench debug/small/GAS-Station/full gates, then user-approved Block F if the package is safe.
 
 Block D: Package real candidate.
 
-- Status: not done.
-- Remaining: export current best or C.2 winner, embed/fold calibrator, prove train-package parity, zip, manifest.
+- Status: first pass complete.
+- Done: export current winner, embed calibrator in package forward path, prove static import safety, prove offline preflight, prove fp32/bf16 train-package parity on a balanced sample, run batch-32 fp32 smoke, ZIP, and manifest/report.
+- Remaining: optional batch-32 bf16 preflight on GPU/rental if needed; then Block E GASBench.
 
 Block E: GASBench candidate benchmarks.
 
@@ -482,6 +508,31 @@ Acceptance:
 - `dvc status` clean for tracked manifests.
 - Every model run records the manifest path and manifest sha256.
 
+### B.2.9 Rental-Grade Domain Widening
+
+Current B.2 is local-candidate grade. Before Block F rental training, build a broader domain-balanced B.3/B.2.9 manifest that better matches GASBench image coverage.
+
+Task:
+
+- Pull more GAS-Station weeks through the delta-pull flow.
+- Pull or verify broad public GASBench domains before rental: documents, receipts, satellite/remote-sensing, medical/scientific, food, animals, driving/street scenes, art, natural images, general AI images, and faces.
+- Prioritize sources represented in GASBench configs and BitMind/gasstation Hugging Face mirrors where available: FakeClue-style document/satellite, nano-receipts/receipt-like data, OpenFake/general AI images, DALL-E/JourneyDB/Midjourney/Ideogram/Kling-like data, and broad real-side sources.
+- Add or backfill manifest columns: `domain`, `generator_family_type`, `deepfake_type`, `gasstation_iso_week`, and `source_revision`.
+- Build `block_b3_strict_deduped_size_safe.parquet` or equivalent with the same SHA256/pHash leakage checks and size-safe filtering as B.2.
+- Rebuild all 8 validation slices from the rental-grade manifest.
+- Keep old and new GAS weeks in replay; do not train only on the newest week.
+
+Acceptance:
+
+- Target at least `30,000` real rows after strict dedupe if feasible.
+- Target at least `30,000` synthetic/semisynthetic rows after strict dedupe if feasible.
+- Target at least `4` GAS-Station weeks if upstream has them.
+- Target all 8 validation slices at `>=500` rows where data exists; low-row-count slices must be explicitly reported.
+- Cross-split SHA256 leakage is `0`.
+- Cross-split pHash leakage is `0`.
+- No single dataset, generator family, generator-family type, or GAS week silently dominates training batches.
+- F.2 rental training is blocked unless B.2.9 passes or the user explicitly accepts the data risk.
+
 ### B.2 Gate
 
 Do not rent GPU until:
@@ -492,6 +543,7 @@ Do not rent GPU until:
 - leakage is zero across all slices
 - dataset audit records failed/missing sources
 - manifest versioning exists
+- B.2.9 rental-grade domain widening passes or is explicitly waived by the user
 
 ## 6. Block C.2: Stronger Local Candidate
 
@@ -683,7 +735,7 @@ Acceptance:
 - Brier and ECE do not regress.
 - Runtime impact is training-only; package inference path stays unchanged.
 - DCPT L2 with `alpha_kl=0.25` is provisionally accepted as the current C.2 candidate: locked SN34 `0.887507`, `val_distorted` SN34 `0.830044`, and GAS-old FNR `0.023952`.
-- Do not package until the document-slice regression is inspected and either mitigated or explicitly accepted as a low-row-count warning.
+- Document replay repair was tested and rejected. Continue with DCPT L2 as the current best candidate and carry document weakness as a documented low-row-count warning.
 
 ### C.2.3 Hard-Bucket Sampler With Family Diversity
 
@@ -1026,42 +1078,143 @@ User must approve Block F spending.
 
 Goal:
 
-Use rented GPU only after local pipeline is correct.
-
-Recommended minimum:
-
-- A100 80GB for DINOv3-L full fine-tune or H+/LoRA experiments.
-- Persistent storage for manifests and data.
-- Snapshot data, not streaming, for pushable candidates.
+Use rented GPU only after the local package and GASBench path are correct. Block F is calibration-first, data-first, and package-gated; it is not a blind jump to the biggest backbone.
 
 Required before renting:
 
 - Block A.1 passed.
 - Block B.2 passed or explicitly accepted.
+- B.2.9 rental-grade domain widening passed or was explicitly waived by the user.
 - Block C.2 produced a package-worthy candidate that passes the C.2 Exit Gate.
 - Block D package path passed.
-- Block E GASBench debug, small, GAS-Station-only, and full all passed.
+- Block E GASBench debug, small, GAS-Station-only, and full all passed, unless the user explicitly chooses a research rental before full.
 - `sn34_discriminator/src/sn34disc/training/distributed.py` exists with a FSDP2 scaffold using the 2026 `torch.distributed.fsdp.fully_shard` API or a documented compatibility fallback.
 - The distributed scaffold self-test runs a 2-step toy backward pass locally before any rental is approved.
 
-Candidate experiments:
+Recommended rental environment:
 
-- First rental candidate remains DINOv3-L, using the C.2 locked package contract first (`288+squish`, `mil_topk`, forensic gamma `2.0`, hard-bucket/replay data policy unless C.2.5 changes it).
-- DINOv3-L full fine-tune at 224, 288, or the best package-safe high-resolution candidate from Block F debug timing.
-- DINOv3-L LoRA ranks `{8, 16, 32}` with `alpha=2r`, training-side PEFT only, merged before export.
-- LoRA runs require CE warmup before forensic/focal loss, gradient checkpointing if high-resolution, and LOGO/Brier gates after every serious run.
-- Dynamic resolution, deep supervision on late backbone layers, SCL auxiliary loss, stochastic depth/drop-path `0.1`, and MAC dropout are Block F/Late-C.2 ablations. Do not make them local C.2 blockers.
-- High-resolution debug branch: re-test `384`, `448`, and `512` with GASBench timing and per-resolution calibration. These are not V1 defaults unless runtime and parity pass.
-- Multiview/TTA branch: evaluate horizontal flip and limited crop/direct-resize multiview by averaging logits before softmax. This is a ceiling/rental experiment first, not the V1 package default.
-- Heterogeneous frozen-probe branch: test PE/Perception Encoder or MetaCLIP2 frozen probe, then logit-space fusion with DINOv3-L only if the single model already passed package gates.
-- DINOv3-H+ LoRA if memory/budget allow and DINOv3-L package/runtime is already proven.
-- GenD-style LayerNorm-only branch only if local C.2 GenD was promising or provides a useful heterogeneous error profile.
-- Optional two-expert fusion only after single-expert package is stable.
+- A100 80GB/H100/A6000-class GPU for DINOv3-L LoRA and DINOv3-H+ experiments.
+- Persistent storage for manifests, Hugging Face cache, DVC/cache, checkpoints, and package artifacts.
+- Snapshot data, not streaming, for pushable candidates.
+- bf16 training for DINOv3; do not use fp16 as the training default.
+
+### F.1 Logit-Shift Calibration Before Rental
+
+Run before any paid training.
+
+Task:
+
+- Implement scalar logit-shift calibration from `arXiv:2602.01973` on the current locked package.
+- Fit on target-style samples, preferably `val_gas_recent + val_static`; keep the fitting set separate from final validation where possible.
+- Compose with current project convention: `z_cal = z / T + bias_calib - [alpha, -alpha]`.
+- Re-export or update package calibration.
+- Re-run train-package parity and package preflight.
+
+Acceptance:
+
+- Brier improves on the locked validation path or on target-style validation.
+- No required slice regresses by more than `0.01` SN34.
+- Train-package parity remains within fp32 <= `1e-3`, bf16 <= `5e-3`.
+- Do not claim a guaranteed Brier target from the paper; it reports accuracy gains, so this is accepted only by local metrics.
+
+### F.2 First Rental: DINOv3-L LoRA Pairwise
+
+This is the first serious rental path because DINOv3-L is already package-proven locally.
+
+Task:
+
+- Backbone: `facebook/dinov3-vitl16-pretrain-lvd1689m`.
+- Start with LoRA `r=16`, `alpha=32` on attention q/k/v/o projections.
+- Test LoRA `r=32`, `alpha=64` only if `r=16` underfits the broadened data or slice gates.
+- Use PEFT only in training; merge adapters before export and never import PEFT in submitted `model.py`.
+- Resolution: start from the locked `288+squish` package contract.
+- Test `384` only as a separate high-resolution run with fresh calibration and GASBench timing.
+- Loss: LPT-style pairwise loss, not heavier focal by default: `CE + 0.25*Brier + KL(clean, distorted) + MSE(logits_clean, logits_distorted)`.
+- Use clean/distorted views of the same image in the same batch.
+- Augmentation: NTIRE-style random-composition degradation, not fixed-probability heavy augmentation. Sample realistic JPEG/recompression, blur, noise, downscale/upscale, color/contrast, mild perspective/recapture-like transforms; log the distortion seed and severity.
+- Sampler: hard-bucket + family-diverse + `gasstation_iso_week` caps so no fresh week or failure bucket dominates.
+- Refit T+bias and optional logit-shift alpha after training.
+
+Acceptance:
+
+- Beats the current C.2 winner by a meaningful calibrated SN34 margin on target-style validation.
+- Brier improves or remains within the explicit gate; target first gate is Brier <= `0.024`.
+- At least 6 of 8 slices improve or remain within no-regression tolerance.
+- No slice regression > `0.03` SN34 without a written reason.
+- GASBench small completes within the runtime budget with at least `25%` margin.
+
+### F.3 Second Rental: High-Resolution H+ Or Heterogeneous Fusion
+
+Run only after F.2 clears its gate.
+
+Primary high-resolution branch:
+
+- DINOv3-H+ at `512`.
+- Use LPT-style pairwise loss and logit-shift/T+bias calibration.
+- Prefer LoRA/partial tuning before full fine-tune unless the user explicitly approves full FT.
+- `512` is a serious Block F candidate because NTIRE 2026 top systems used high-resolution DINOv3 routes, and `512` exposes many more patch tokens than `288`.
+- Gate: SN34 >= F.2 winner + `0.01` and Brier <= F.2 winner Brier.
+
+Primary heterogeneous branch:
+
+- Train a MetaCLIP2 huge-quickgelu route or PE/Perception Encoder route as a decorrelated second expert.
+- Fuse with the DINOv3-L winner in logit space, not probability space.
+- Recalibrate fused logits with T+bias and optional logit-shift.
+- Gate: Brier improves by at least `0.001` versus the best single branch or SN34 improves by at least `0.005` with no Brier regression.
+
+### F.3.c Optional Block-F+ 7B Ceiling Experiment
+
+7B is allowed, but only as a measured slot-3 ceiling experiment after cheaper candidates are stable.
+
+Task:
+
+- Candidate: DINOv3-7B at `224` or `288`; `384` only if a rental timing smoke proves full 55k benchmark wall time <= `4h`.
+- Do not try `448/512` 7B as a submitted package unless runtime and VRAM are proven with large margin.
+- Use internal sub-batching if needed, but remember sub-batching reduces throughput.
+- Track ZIP size, R2/upload practicality, import time, batch-32 latency, and full 55k wall-time estimate.
+
+Acceptance:
+
+- ZIP is accepted by the local and official upload path, or the experiment is marked research-only.
+- Full 55k image runtime estimate on a single A100 80GB-class evaluator is <= `4h`, leaving margin under the 5h cap.
+- SN34 >= DINOv3-H+@512 by at least `0.005`.
+- Brier <= DINOv3-H+@512 Brier.
+- If any gate fails, drop 7B from push strategy and keep it as research evidence only.
+
+### F.4 Mixed-Size And Multiview/TTA Experiments
+
+Mixed-size training:
+
+- Allowed in Block F for robustness.
+- Use resolution buckets, not arbitrary random sizes: `288`, `384`, `448`, `512`.
+- Keep deterministic evaluation resolutions.
+- Calibrate separately for every package resolution or deterministic package schedule.
+- Do not export random dynamic-resolution inference.
+
+Very-high-resolution research:
+
+- Do not use `1100` as a package resolution.
+- If testing very high resolution, use deterministic multiples of 16 such as `1024` or `1152`.
+- Keep `1024/1152` research-only unless runtime, calibration, package parity, and GASBench timing pass with margin.
+
+Multiview/TTA:
+
+- Views may include original, horizontal flip, and one deterministic crop/direct-resize view.
+- Fuse raw logits before softmax.
+- Recalibrate fused logits.
+- Gate by Brier, calibrated SN34, deterministic parity, package size, and runtime margin.
+- Do not make multiview/TTA a V1 default before timing evidence.
+
+### F.5 Stop And Report
+
+- Stop after F.2/F.3/F.4 and write a report.
+- Do not auto-progress to testnet or mainnet.
+- User must approve any Block G/Testnet transition.
 
 Infrastructure tasks:
 
 - Add or finalize distributed/FSDP2 training with the 2026 `torch.distributed.fsdp.fully_shard` API for multi-GPU or large-backbone runs.
-- Do not start DINOv3-H+ or two-expert rented training without this scaffold.
+- Do not start DINOv3-H+, heterogeneous fusion, or 7B rented training without this scaffold.
 - Log all runs with MLflow.
 - Use DVC/manifest hashes.
 - Track GPU cost.
@@ -1077,7 +1230,7 @@ F Gate:
 - Rented winner beats local C.2 winner by meaningful SN34 margin.
 - Rented winner passes Blocks D and E again.
 - Cost is recorded.
-- If DINOv3-H+ or two-expert was attempted, FSDP2/Accelerate launch logs are preserved.
+- If DINOv3-H+, heterogeneous fusion, mixed-size, multiview, or 7B was attempted, FSDP2/Accelerate launch logs and runtime/ZIP evidence are preserved.
 
 ## 10. Block G: Testnet Week
 
@@ -1190,6 +1343,7 @@ B.2 leftovers that can run in parallel with C.2.0:
 6. Keep validation slices rebuilt from the active size-safe split.
 7. Keep DVC/manifest sha256 tracking in every train report.
 7a. Add `generator_family_type` and `deepfake_type` audit columns/reports before any Block F data widening run.
+7b. Add B.2.9 rental-grade domain widening plan before Block F: more GAS weeks; broad docs/receipts/satellite/medical/food/animals/driving/art/general-AI/faces coverage; `domain`, `generator_family_type`, `deepfake_type`, `gasstation_iso_week`, and `source_revision`; target `30k` real, `30k` synthetic/semisynthetic, `4` GAS weeks, all 8 slices `>=500` rows where feasible.
 
 C.2 sequential execution:
 
@@ -1206,15 +1360,16 @@ C.2 sequential execution:
 18. Done: run C.2.9 multi-slice validation with bootstrap CI. Result: `val_static`, `val_faces`, and `val_low_quality` are strong; `val_distorted`, `val_documents`, and GAS-old FNR need attention.
 19. Done first-pass: run C.2.10 approximate held-out-family evaluation. Worst evaluated family is `Midjourneyv5-5K` with SN34 `0.826812`; no named-family collapse was found.
 20. Done: run C.2.2c DCPT L2 with `dcpt_kl_weight=0.25`. It improves locked SN34, `val_distorted`, `val_static`, `val_faces`, `val_low_quality`, and GAS-old FNR, but regresses the small `val_documents` warning slice.
-21. Next: inspect document false positives/false negatives and decide whether to add document replay/calibration or accept the low-row-count warning.
-22. Run C.2.11 calibration at locked `(288, squish, mil_topk, layernorm, dcpt_l2)` and fold or embed calibrator.
+21. Done: inspect document false positives/false negatives and attempt document replay repair. Repair failed and is rejected.
+21a. Carry document weakness as a documented low-row-count warning unless GASBench shows document-heavy regression.
+22. Done: run C.2.11 calibration at locked `(288, squish, mil_topk, layernorm, dcpt_l2)`. Gate passed with temperature `0.726509`, bias `[+0.049239, -0.049239]`, validation SN34 `0.887507`, Brier `0.025732`, ECE `0.011378`. Reliability artifacts are saved under `sn34_discriminator/artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish*`. Next: fold or embed calibrator during Block D export.
 
 Block D:
 
-23. Export packaged candidate at locked resolution with folded or embedded calibrator.
-24. Run package preflight: offline, fp32, bf16, golden logits, no-NaN/no-Inf, batch sizes `1/8/32`.
-25. Run train-package parity at locked resolution and again after calibrator folding.
-26. ZIP and manifest with resolution/head/tuning/calibrator metadata.
+23. Done: export packaged candidate at locked resolution with embedded calibrator.
+24. Done first pass: package preflight offline, fp32/bf16 for batch sizes `1/8`, golden logits, no-NaN/no-Inf; batch size `32` fp32 smoke passed. Batch-32 bf16 can be re-run on GPU/rental if needed because CPU bf16 is slow and not representative.
+25. Done first pass: train-package parity at locked resolution passed on balanced `8` images for fp32 and bf16. fp32 max abs diff `1.67e-6`; bf16 max abs diff `0.0`.
+26. Done: ZIP and manifest/report with resolution/head/tuning/calibrator metadata. ZIP size `1.1GB`, below the `5GB` gate.
 
 Block E:
 
@@ -1226,6 +1381,16 @@ Block E:
 Stop:
 
 31. Stop and report. Do not rent GPU until user explicitly approves Block F based on the report.
+
+Block F planning after Block E:
+
+32. F.1: implement and test scalar logit-shift calibration on the current package. Compose as `z/T + bias - [alpha, -alpha]`; accept only if Brier improves, no slice SN34 regresses by more than `0.01`, and train-package parity still passes.
+33. B.2.9/F.0: build rental-grade data before serious rental. Do not start F.2 if the data remains local-candidate grade unless the user explicitly accepts that risk.
+34. F.2: first rental is DINOv3-L LoRA pairwise. Start `r=16, alpha=32`; test `r=32, alpha=64` if underfitting. Use LPT-style clean/distorted loss, random-composition degradation, family/GAS-week sampler caps, and fresh calibration.
+35. F.3 high-resolution branch: DINOv3-H+ at `512` is the preferred high-res scale candidate. Gate against F.2 by calibrated SN34 and Brier.
+36. F.3 heterogeneous branch: DINOv3-L plus MetaCLIP2/PE route, logit-space fusion, fresh calibration. Gate by Brier and SN34, not AUC.
+37. F.3.c optional 7B ceiling: allow only as Block-F+ slot-3 research, likely at `288`; require ZIP/upload viability, full 55k runtime estimate <= `4h`, SN34 >= H+ by `0.005`, and Brier <= H+.
+38. F.4 mixed-size/multiview: train with resolution buckets if useful; package inference must be deterministic and freshly calibrated. Do not use arbitrary `1100`; if very high-res is tested, use `1024/1152` as research-only multiples of 16.
 
 ## 14. What Not To Do Next
 

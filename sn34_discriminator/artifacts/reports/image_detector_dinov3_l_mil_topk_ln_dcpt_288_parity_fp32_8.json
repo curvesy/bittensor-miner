@@ -1,0 +1,36 @@
+{
+  "bf16_required": false,
+  "device": "cpu",
+  "disable_processor_resize": true,
+  "dtype_results": [
+    {
+      "dtype": "fp32",
+      "max_abs_diff": 1.6689300537109375e-06,
+      "mean_abs_diff": 5.662441253662109e-07,
+      "prediction_agreement": 1.0,
+      "status": "pass",
+      "tolerance": 0.001
+    }
+  ],
+  "head_safetensors": "/home/sina/projects/BitMind_discriminator/sn34_discriminator/runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/frozen_probe_head.safetensors",
+  "input_size": 288,
+  "manifest_path": "artifacts/manifests/block_b_candidate_image_splits_size_safe.parquet",
+  "model_name": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+  "model_run_dir": "runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish",
+  "num_images": 8,
+  "package_dir": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288",
+  "processor_dir": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288",
+  "sample_ids": [
+    "FaceDisguiseDatabase-image:img_001514",
+    "Mandrillus-Face:img_001290",
+    "SoloFace:img_000671",
+    "lfw:img_000023",
+    "SFHQ-part4:img_000068",
+    "face-swap:img_000478",
+    "gasstation-generated-images:2026W15:img_002047",
+    "gasstation-generated-images:2026W15:img_006491"
+  ],
+  "split": "val",
+  "status": "pass",
+  "training_backbone_dir": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288"
+}

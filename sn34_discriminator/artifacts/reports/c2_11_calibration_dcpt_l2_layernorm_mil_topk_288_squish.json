@@ -1,0 +1,139 @@
+{
+  "artifacts": {
+    "reliability_parquet": "artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish_reliability.parquet",
+    "reliability_png": "artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish_reliability.png"
+  },
+  "calibration_after": {
+    "accuracy": 0.9706666666666667,
+    "balanced_accuracy": 0.9706666666666667,
+    "binary_cross_entropy": 0.09375969701438995,
+    "brier": 0.02468867545287451,
+    "ece": 0.012276031753728623,
+    "fn": 22,
+    "fp": 22,
+    "mcc": 0.9413333333333334,
+    "real_fpr": 0.029333333333333333,
+    "semisynthetic_fnr": 0.06666666666666667,
+    "sn34_score": 0.89454209113853,
+    "synthetic_fnr": 0.029333333333333333,
+    "tn": 728,
+    "total": 1500,
+    "tp": 728
+  },
+  "calibration_from_saved_records": {
+    "accuracy": 0.9706666666666667,
+    "balanced_accuracy": 0.9706666666666667,
+    "binary_cross_entropy": 0.09375969701438995,
+    "brier": 0.02468867545287451,
+    "ece": 0.012276031753728623,
+    "fn": 22,
+    "fp": 22,
+    "mcc": 0.9413333333333334,
+    "real_fpr": 0.029333333333333333,
+    "semisynthetic_fnr": 0.06666666666666667,
+    "sn34_score": 0.89454209113853,
+    "synthetic_fnr": 0.029333333333333333,
+    "tn": 728,
+    "total": 1500,
+    "tp": 728
+  },
+  "calibration_records": "runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/best_calibration_records.parquet",
+  "calibration_records_sha256": "befb3633cf96d83bc3a4af72ce3183fd66754539d74da999998eeb3fe7e11b10",
+  "calibrator": {
+    "abs_bias_max": 0.0492386631667614,
+    "bias": [
+      0.04923863708972931,
+      -0.0492386631667614
+    ],
+    "bias_in_bounds": true,
+    "convention": "post_scale_bias",
+    "fold_formula": "W_new = W / T; b_new = b / T + bias_calib",
+    "status": "pass",
+    "temperature": 0.7265092134475708,
+    "temperature_in_bounds": true
+  },
+  "gate_checks": {
+    "bias_in_bounds": true,
+    "brier_improved": true,
+    "ece_improved": true,
+    "sn34_not_regressed": true,
+    "temperature_in_bounds": true
+  },
+  "locked_config": {
+    "dcpt": {
+      "enabled": true,
+      "kl_weight": 0.25,
+      "level": "l2"
+    },
+    "focal_gamma": 2.0,
+    "head_mode": "mil_topk",
+    "loss_name": "forensic",
+    "model_name": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "resize_strategy": "squish",
+    "resolution": 288,
+    "sampler_name": "hard_bucket",
+    "tuning_mode": "layernorm"
+  },
+  "notes": [
+    "Temperature+bias calibrator was fitted during locked eval on the balanced calibration split.",
+    "Saved records are already calibrated; raw-logit temperature-only comparison requires a rerun that stores raw logits.",
+    "Fold package with the current project convention: logits / T + bias."
+  ],
+  "stage": "C.2.11",
+  "status": "pass",
+  "train_report": "runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/train_report.json",
+  "train_report_sha256": "27326103e5127b5de68421027d366d3b2387fe60177c1e49b76cbdc37cdedef9",
+  "val_records": "runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/best_val_records.parquet",
+  "val_records_sha256": "6e219b7db6ef7e1235362abe9ad91bec771c63f98fb6e530d374704dd91a3594",
+  "validation_after_calibration": {
+    "accuracy": 0.9646666666666667,
+    "balanced_accuracy": 0.9646666666666667,
+    "binary_cross_entropy": 0.08993548085967458,
+    "brier": 0.025732091133764526,
+    "ece": 0.011377631111694023,
+    "fn": 28,
+    "fp": 25,
+    "mcc": 0.9293407680892172,
+    "real_fpr": 0.03333333333333333,
+    "semisynthetic_fnr": 0.046511627906976744,
+    "sn34_score": 0.8875069850271226,
+    "synthetic_fnr": 0.037333333333333336,
+    "tn": 725,
+    "total": 1500,
+    "tp": 722
+  },
+  "validation_before_calibration": {
+    "accuracy": 0.9653333333333334,
+    "balanced_accuracy": 0.9653333333333334,
+    "binary_cross_entropy": 0.10242659413332111,
+    "brier": 0.0260932886402014,
+    "ece": 0.028708660776326396,
+    "fn": 27,
+    "fp": 25,
+    "mcc": 0.930669975721352,
+    "real_fpr": 0.03333333333333333,
+    "semisynthetic_fnr": 0.046511627906976744,
+    "sn34_score": 0.886586717627687,
+    "synthetic_fnr": 0.036,
+    "tn": 725,
+    "total": 1500,
+    "tp": 723
+  },
+  "validation_from_saved_records": {
+    "accuracy": 0.9646666666666667,
+    "balanced_accuracy": 0.9646666666666667,
+    "binary_cross_entropy": 0.08993548085967458,
+    "brier": 0.025732091133764526,
+    "ece": 0.011377631111694023,
+    "fn": 28,
+    "fp": 25,
+    "mcc": 0.9293407680892172,
+    "real_fpr": 0.03333333333333333,
+    "semisynthetic_fnr": 0.046511627906976744,
+    "sn34_score": 0.8875069850271226,
+    "synthetic_fnr": 0.037333333333333336,
+    "tn": 725,
+    "total": 1500,
+    "tp": 722
+  }
+}

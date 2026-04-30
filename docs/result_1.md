@@ -919,7 +919,7 @@ Answer:
 - Yes, DINOv3-L remains the first serious rented-GPU backbone.
 - H100/A6000/A100 rental helps training speed, batch size, high-resolution debug, LoRA, and full fine-tune feasibility.
 - Rental VRAM does not remove package inference, ZIP size, train-package parity, calibration, or GASBench runtime gates.
-- DINOv3-H/7B, MetaCLIP2, dynamic resolution, deep supervision, SCL, drop-path, and multi-expert fusion stay Block F/F+ ideas after DINOv3-L is package-safe.
+- DINOv3-H/large, MetaCLIP2, dynamic resolution, deep supervision, SCL, drop-path, and multi-expert fusion stay Block F/F+ ideas after DINOv3-L is package-safe. A 7B-class DINOv3 route is a ceiling experiment only.
 
 Plan updates made from the `whatismiss.md` audit:
 
@@ -1017,11 +1017,10 @@ Important decisions:
 - LoRA, dynamic resolution, deep supervision, SCL, drop-path, high resolution, and DINOv3-H/7B are Block F experiments with strict LOGO/Brier/package gates.
 - T2A/stateful test-time adaptation and randomized preprocessing are research-only for now because they can break deterministic package behavior and calibration.
 
-Current next step remains unchanged:
+Historical note:
 
-- Run C.2.9 multi-slice validation on the LayerNorm winner.
-- Then run C.2.10 LOGO or held-out-family evaluation.
-- Use the new C.2.12 decision map only after those results identify the failure mode.
+- At this point in the work, the next step was C.2.9 and C.2.10.
+- Those are now complete; the current next step is Block D package export with folded/embedded C.2.11 calibrator.
 
 ## 29. C.2.9 Multi-Slice Validation
 
@@ -1269,3 +1268,267 @@ Document decision:
 
 - This is a real warning, but the slice is too small to outweigh the improvements on `val_static`, `val_distorted`, `val_faces`, `val_low_quality`, and GAS-old by itself.
 - Before package, either add a small document replay/hard-bucket pass or explicitly accept this as a low-row-count warning and rely on GASBench to decide.
+
+## 32. Document Replay Repair Attempt
+
+Goal:
+
+- Try one small Option B repair for the `val_documents` regression before package work.
+- Keep the DCPT setup unchanged.
+- Change only the hard-bucket failure replay source toward document/OCR/receipt rows.
+
+Training-side replay file:
+
+```text
+sn34_discriminator/artifacts/reports/document_replay_failures_train.parquet
+```
+
+Replay rows:
+
+```text
+total = 495
+false_positive_real = 363
+false_negative_synthetic = 132
+```
+
+Main datasets included:
+
+- `Aslan-mingye-OCR-Quality`: `169`
+- `large-receipt-image-dataset-SRD`: `58`
+- `fakeclue-fake-doc`: `20`
+- `fakeclue-real-doc`: `25`
+- `nano-receipts`: `26`
+- `receipts-i2i`: `16`
+
+Run:
+
+```text
+sn34_discriminator/runs/experiments/c2_dcpt_l2_docreplay_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/train_report.json
+```
+
+Locked validation result:
+
+| Candidate | SN34 | Brier | ECE | MCC | Real FPR | Synthetic FNR | Semisynthetic FNR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DCPT L2 candidate | 0.887507 | 0.025732 | 0.011378 | 0.929341 | 0.033333 | 0.037333 | 0.046512 |
+| DCPT L2 + document replay | 0.873404 | 0.028774 | 0.016269 | 0.917386 | 0.046667 | 0.036000 | 0.139535 |
+
+Targeted slice check:
+
+```text
+sn34_discriminator/artifacts/reports/multislice_docreplay_check_layernorm_mil_topk_288_squish.json
+```
+
+| Slice | DCPT SN34 | DocReplay SN34 | Delta | DCPT Brier | DocReplay Brier | DCPT real FPR | DocReplay real FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| val_documents | 0.595807 | 0.571090 | -0.024717 | 0.085566 | 0.093834 | 0.097222 | 0.125000 |
+| val_distorted | 0.830044 | 0.821830 | -0.008214 | 0.039579 | 0.040911 | 0.042667 | 0.049333 |
+| val_static | 0.907072 | 0.885474 | -0.021598 | 0.021287 | 0.026321 | 0.033333 | 0.046667 |
+
+Decision:
+
+- Reject document replay repair.
+- It failed its purpose: `val_documents` got worse.
+- It also regressed `val_static`, `val_distorted`, Brier, real FPR, and semisynthetic FNR.
+- Keep the previous DCPT L2 candidate as the best current model.
+- Treat document weakness as a documented low-row-count warning, not a reason to replace the current candidate.
+
+## 33. C.2.11 Calibration Diagnostics
+
+Goal:
+
+- Turn the locked candidate's calibration from an implicit `train_report.json` field into explicit gate artifacts.
+- Verify the calibrator is safe to fold into the package head.
+- Save a 15-bin reliability table and reliability diagram for the final C.2 candidate.
+
+Command run:
+
+```text
+PYTHONPATH=src python3 -m sn34disc.evaluation.calibration_diagnostics \
+  --train-report runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/train_report.json \
+  --val-records runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/best_val_records.parquet \
+  --calibration-records runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/best_calibration_records.parquet \
+  --report artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish.json \
+  --reliability-parquet artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish_reliability.parquet \
+  --reliability-png artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish_reliability.png
+```
+
+Artifacts:
+
+- `sn34_discriminator/artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish.json`
+- `sn34_discriminator/artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish_reliability.parquet`
+- `sn34_discriminator/artifacts/reports/c2_11_calibration_dcpt_l2_layernorm_mil_topk_288_squish_reliability.png`
+
+Calibration result:
+
+| Item | Value |
+|---|---:|
+| Gate status | pass |
+| Temperature | 0.726509 |
+| Bias class 0 | +0.049239 |
+| Bias class 1 | -0.049239 |
+| Max abs bias | 0.049239 |
+| Temperature bound | pass, inside [0.5, 2.0] |
+| Bias bound | pass, <= 1.0 |
+
+Validation before/after calibration:
+
+| Metric | Before | After |
+|---|---:|---:|
+| SN34 | 0.886587 | 0.887507 |
+| Brier | 0.026093 | 0.025732 |
+| ECE | 0.028709 | 0.011378 |
+| MCC | 0.930670 | 0.929341 |
+
+Calibration split after calibration:
+
+| Metric | Value |
+|---|---:|
+| SN34 | 0.894542 |
+| Brier | 0.024689 |
+| ECE | 0.012276 |
+| MCC | 0.941333 |
+
+Decision:
+
+- C.2.11 passes.
+- Calibration improves Brier and ECE and does not materially regress SN34.
+- Use the current project folding convention in Block D:
+
+```text
+z_cal = z / T + bias_calib
+W_new = W / T
+b_new = b / T + bias_calib
+```
+
+- The diagnostics script notes that saved records are already calibrated. Temperature-only versus temperature+bias comparison would require a raw-logit rerun that stores raw logits. Do not block Block D on that because the active temperature+bias calibrator is in bounds and passed the SN34/Brier/ECE gate.
+
+## 34. Block F Plan Update From `docs/importan_2.md` And Leaderboard Pressure
+
+Context:
+
+- The visible BitMind competition board shows top recent models around `90%+` aggregate score with Brier around `0.021`.
+- This is not directly comparable to local SN34 because validator data is private and evolving, but it means Block F should not be weak or overly conservative once Blocks D/E pass.
+- Rented H100/A6000/A100 changes training feasibility, not the submitted package contract. A big model still has to fit package/runtime/parity/calibration gates.
+
+Docs updated:
+
+- `docs/plan_remaining.md`
+- `docs/architecture_final.md`
+- `docs/how_todos.md`
+
+Block F changes added:
+
+- Keep DINOv3-L as first rental backbone because it is already validated locally.
+- Add DINOv3-L LoRA `r=32, alpha=64` as the main high-capacity rental LoRA branch.
+- Keep LoRA ranks `{8,16,32}` with alpha `2r`; merge adapters before export and never import PEFT in submitted `model.py`.
+- Add high-resolution rental verification at `384/448/512` with per-resolution calibration and GASBench timing.
+- Add DINOv3-H/large before any 7B-class route.
+- Treat 7B-class DINOv3 as a ceiling experiment only because package size, validator VRAM, and batch runtime can erase training gains.
+- Add multiview/TTA as a Block F/F+ branch that fuses raw logits before softmax and recalibrates fused logits.
+- Add PE/MetaCLIP2 heterogeneous branch only after the single DINOv3 package clears gates.
+- Add patch-level MIL supervision, SimLBR/LBR-style real-boundary regularization, and DOCL-style multi-layer feature consistency as failure-directed Block F/F+ experiments.
+
+Current next step:
+
+- Block D export, preflight, parity, and ZIP are now complete first-pass.
+- Next step is Block E GASBench debug using the zipped package.
+
+## 35. Block D Package Export
+
+Goal:
+
+- Export the current best candidate into the BitMind/Safetensors package format.
+- Preserve the locked C.2 path: `DINOv3-L + 288/squish + mil_topk + layernorm + DCPT L2`.
+- Embed the C.2.11 calibrator in package forward inference.
+
+Why embedded calibrator, not folded Linear:
+
+- The current head is `mil_topk`, not a single final Linear layer.
+- It fuses global logits and top-k patch logits.
+- Folding `z / T + bias` into one Linear layer would be wrong unless every fused classifier path is adjusted consistently.
+- Embedding the calibrator as package buffers is safer and exactly matches the C.2.11 calibrated logits.
+
+New code:
+
+- `sn34_discriminator/src/sn34disc/packaging/export_dinov3_candidate_package.py`
+- `sn34_discriminator/src/sn34disc/packaging/validate_train_package_parity.py` updated to support `head_mode=mil_topk`, `tuning_mode=layernorm`, `trainable_params.safetensors`, disabled processor resize for locked `288+squish`, and calibrated training logits.
+
+Package:
+
+```text
+sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/
+```
+
+ZIP:
+
+```text
+sn34_discriminator/artifacts/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288.zip
+```
+
+ZIP result:
+
+| Item | Value |
+|---|---:|
+| Status | pass |
+| Zip size | 1,126,658,176 bytes |
+| 5GB gate | pass |
+
+Export report:
+
+```text
+sn34_discriminator/artifacts/reports/image_detector_dinov3_l_mil_topk_ln_dcpt_288_export.json
+```
+
+Static import validation:
+
+```text
+sn34_discriminator/artifacts/reports/image_detector_dinov3_l_mil_topk_ln_dcpt_288_imports.json
+```
+
+Result:
+
+- Static import validation passed.
+- Package `model.py` does not import PEFT, MLflow, network libraries, pickle, subprocess, or other blocked runtime tools.
+
+Offline preflight:
+
+```text
+sn34_discriminator/artifacts/reports/image_detector_dinov3_l_mil_topk_ln_dcpt_288_offline_b1_b8_fp32_bf16.json
+sn34_discriminator/artifacts/reports/image_detector_dinov3_l_mil_topk_ln_dcpt_288_offline_b32_fp32.json
+```
+
+Preflight results:
+
+| Batch | Dtype | Status | CPU elapsed |
+|---:|---|---|---:|
+| 1 | fp32 | pass | 1.75s |
+| 8 | fp32 | pass | 14.70s |
+| 1 | bf16 | pass | 7.26s |
+| 8 | bf16 | pass | 60.89s |
+| 32 | fp32 | pass | 58.05s |
+
+Notes:
+
+- This machine reported `gpu_available=False` during offline package tests, so those are CPU timings.
+- Batch-32 bf16 was not run locally because CPU bf16 is slow and not representative of validator GPU behavior.
+- Batch-32 fp32 passed shape, determinism, finite-logit, and no-regression checks.
+
+Train-package parity:
+
+```text
+sn34_discriminator/artifacts/reports/image_detector_dinov3_l_mil_topk_ln_dcpt_288_parity_fp32_bf16_8.json
+```
+
+Parity results:
+
+| Dtype | Max abs diff | Mean abs diff | Prediction agreement | Gate |
+|---|---:|---:|---:|---|
+| fp32 | 0.0000016689 | 0.0000005662 | 1.0 | pass |
+| bf16 | 0.0 | 0.0 | 1.0 | pass |
+
+Decision:
+
+- Block D first pass is complete.
+- The package is safe enough to move to Block E debug.
+- Do not rent GPU yet. Run GASBench debug/small/GAS-Station first.

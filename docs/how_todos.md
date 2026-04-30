@@ -389,10 +389,10 @@ Do not jump straight from frozen probe to one giant training run. Use sequential
 3. Keep `448/512` for rental/debug timing only; do not spend more local RTX 3070 time there unless the package/runtime hypothesis changes.
 4. Done locally: compare `cls`, `mac`, `attn_pool`, and `mil_topk`; current head lock is `mil_topk`.
 5. Done locally: compare sampler off versus family-diverse hard sampler; current sampler lock is `hard_bucket`.
-6. Current best local config is `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off + layernorm`.
+6. Current best local config is `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off + layernorm + DCPT L2`.
 7. Done locally: compare frozen versus LayerNorm-only tuning on exactly that current best config.
-8. LayerNorm-only won: locked SN34 `0.885354`, Brier `0.026131`, MCC `0.926687`, semisynthetic FNR `0.000000`.
-9. Next implementation/run: multi-slice validation and LOGO/held-out-family evaluation before packaging.
+8. LayerNorm-only plus DCPT L2 won: locked SN34 `0.887507`, Brier `0.025732`, MCC `0.929341`, semisynthetic FNR `0.046512`.
+9. Done: multi-slice validation, held-out-family evaluation, document replay check, and C.2.11 calibration diagnostics. Next implementation/run is Block D package export with folded or embedded calibrator.
 10. Retry augmentation only as JPEG/degradation-focused augmentation, not generic heavier L3/L4, because current L2 generic augmentation regressed.
 11. Test canonical AugMix `m=3,w=3,d=-1` only as an optional augmentation ablation.
 12. Test pairwise distortion consistency only after the base candidate is stable; reject if Brier/SN34 worsens.
@@ -434,8 +434,9 @@ Rental GPU rule:
 
 1. First serious rental run stays DINOv3-L, because this is the model family already validated locally and package-size/runtime risk is known.
 2. H100/A6000/A100 lets us train faster or larger, but it does not remove BitMind/GASBench package inference constraints.
-3. DINOv3-H/7B, MetaCLIP2, dynamic resolution, deep supervision, SCL, and LoRA-heavy branches are later Block F/F+ experiments after DINOv3-L clears D/E gates.
+3. DINOv3-H/large, MetaCLIP2, dynamic resolution, deep supervision, SCL, and LoRA-heavy branches are later Block F/F+ experiments after DINOv3-L clears D/E gates.
 4. Submitted packages must still emit raw `[B,2]` logits, include the locked preprocessing, and pass parity at the locked resolution.
+5. A 7B-class DINOv3 route is a ceiling experiment only: trainable on very large GPUs, but package size, validator VRAM, and batched runtime can make it worse for BitMind than DINOv3-L/H.
 
 DINO processor inspection:
 
@@ -474,7 +475,7 @@ Goal: improve beyond frozen DINO without breaking export, parity, runtime, or ca
 3. Use LoRA when memory or cost blocks full fine-tune.
 4. For LoRA, target attention projection modules first.
 5. Sweep rank `16`.
-6. Sweep rank `32`.
+6. Sweep rank `32` with `alpha=64` as the main high-capacity rental LoRA branch.
 7. Add MLP modules only if attention-only LoRA underfits.
 8. Use head LR around `1e-4`.
 9. Use backbone LR around `1e-5` to `5e-5` for full fine-tune.
@@ -493,6 +494,10 @@ Goal: improve beyond frozen DINO without breaking export, parity, runtime, or ca
 22. Run logit parity against training model.
 23. Reject if candidate does not beat frozen baseline on SN34 and Brier.
 24. Reject if package runtime or size is unsafe.
+25. For high-resolution branches, sweep `384`, `448`, and `512` with per-resolution calibration and GASBench timing before choosing a package default.
+26. For multiview/TTA branches, fuse raw logits before softmax, then recalibrate fused logits; never average probabilities.
+27. For larger backbones, test DINOv3-H/large before 7B-class routes.
+28. Keep PEFT out of submitted `model.py`; only merged Safetensors weights may enter the package.
 
 PEFT merge:
 

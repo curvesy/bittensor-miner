@@ -1,0 +1,128 @@
+{
+  "avg_calibration_ms_per_image": 79.60823114330317,
+  "calibration_after": {
+    "accuracy": 0.9553333333333334,
+    "balanced_accuracy": 0.9553333333333334,
+    "binary_cross_entropy": 0.10994523747182626,
+    "brier": 0.03208009563940697,
+    "ece": 0.019777627570340375,
+    "fn": 31,
+    "fp": 36,
+    "mcc": 0.9106869043782966,
+    "real_fpr": 0.048,
+    "semisynthetic_fnr": 0.17777777777777778,
+    "sn34_score": 0.8598385664282897,
+    "synthetic_fnr": 0.04133333333333333,
+    "tn": 714,
+    "total": 1500,
+    "tp": 719
+  },
+  "calibrator": {
+    "bias": [
+      0.24667218327522278,
+      -0.24667198956012726
+    ],
+    "status": "pass",
+    "temperature": 0.7392804622650146
+  },
+  "device": "cuda",
+  "head_mode": "mil_topk",
+  "manifest": "sn34_discriminator/artifacts/manifests/block_b2_candidate_image_splits_size_safe.parquet",
+  "manifest_sha256": "4e947e907bc10ce5f1548d407f01cebcb1696d58d2e62f4f58cdcd71b25c2db1",
+  "model_name": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+  "resize_strategy": "squish",
+  "resolution": 288,
+  "slice_dir": "sn34_discriminator/artifacts/manifests/validation_slices_docrepair_check",
+  "slices": {
+    "val_distorted": {
+      "avg_inference_ms_per_image": 85.5703516946669,
+      "bootstrap_sn34": {
+        "median": 0.8259081034865883,
+        "n_resamples": 200,
+        "p2_5": 0.7951994195924295,
+        "p97_5": 0.8512160668307066
+      },
+      "metrics": {
+        "accuracy": 0.9426666666666667,
+        "balanced_accuracy": 0.9426666666666667,
+        "binary_cross_entropy": 0.146032616710477,
+        "brier": 0.04091135055367539,
+        "ece": 0.019899222407917513,
+        "fn": 49,
+        "fp": 37,
+        "mcc": 0.8854466777625948,
+        "real_fpr": 0.04933333333333333,
+        "semisynthetic_fnr": 0.18604651162790697,
+        "sn34_score": 0.8218299405883371,
+        "synthetic_fnr": 0.06533333333333333,
+        "tn": 713,
+        "total": 1500,
+        "tp": 701
+      },
+      "records": "sn34_discriminator/artifacts/reports/multislice_docreplay_check_layernorm_mil_topk_288_squish/val_distorted_records.parquet",
+      "rows": 1500,
+      "status": "pass"
+    },
+    "val_documents": {
+      "avg_inference_ms_per_image": 83.60146070264732,
+      "bootstrap_sn34": {
+        "median": 0.5653532328695388,
+        "n_resamples": 200,
+        "p2_5": 0.4048214267125519,
+        "p97_5": 0.7436938775684833
+      },
+      "metrics": {
+        "accuracy": 0.8690476190476191,
+        "balanced_accuracy": 0.8541666666666667,
+        "binary_cross_entropy": 0.2927377909537582,
+        "brier": 0.09383425223142798,
+        "ece": 0.10177006878707359,
+        "fn": 2,
+        "fp": 9,
+        "mcc": 0.5924627800537244,
+        "real_fpr": 0.125,
+        "semisynthetic_fnr": 0.0,
+        "sn34_score": 0.5710902894503298,
+        "synthetic_fnr": 0.16666666666666666,
+        "tn": 63,
+        "total": 84,
+        "tp": 10
+      },
+      "records": "sn34_discriminator/artifacts/reports/multislice_docreplay_check_layernorm_mil_topk_288_squish/val_documents_records.parquet",
+      "rows": 84,
+      "status": "pass"
+    },
+    "val_static": {
+      "avg_inference_ms_per_image": 86.00923433398323,
+      "bootstrap_sn34": {
+        "median": 0.8883315644441828,
+        "n_resamples": 200,
+        "p2_5": 0.8653673452180628,
+        "p97_5": 0.9147004159429026
+      },
+      "metrics": {
+        "accuracy": 0.9646666666666667,
+        "balanced_accuracy": 0.9646666666666667,
+        "binary_cross_entropy": 0.09830330743010027,
+        "brier": 0.02632065010669332,
+        "ece": 0.016497479720198917,
+        "fn": 18,
+        "fp": 35,
+        "mcc": 0.9295721607728552,
+        "real_fpr": 0.04666666666666667,
+        "semisynthetic_fnr": 0.11627906976744186,
+        "sn34_score": 0.8854742010708776,
+        "synthetic_fnr": 0.024,
+        "tn": 715,
+        "total": 1500,
+        "tp": 732
+      },
+      "records": "sn34_discriminator/artifacts/reports/multislice_docreplay_check_layernorm_mil_topk_288_squish/val_static_records.parquet",
+      "rows": 1500,
+      "status": "pass"
+    }
+  },
+  "status": "pass",
+  "trainable_safetensors": "sn34_discriminator/runs/experiments/c2_dcpt_l2_docreplay_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/trainable_params.safetensors",
+  "tuning_mode": "layernorm"
+}

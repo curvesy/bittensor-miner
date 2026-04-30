@@ -210,7 +210,10 @@ Current local C.2 head lock is `mil_topk`.
 Current local C.2 sampler lock is `hard_bucket`.
 Current local C.2 loss lock is forensic loss with focal gamma `2.0`.
 Current local C.2 tuning lock is `layernorm`.
-Current local C.2 score is SN34 `0.885354` on locked `288+squish` validation.
+Current local C.2 score is SN34 `0.887507` on locked `288+squish` validation after DCPT L2 and C.2.11 calibration.
+Current calibrator is temperature `0.726509` with bias `[+0.049239, -0.049239]`, using project convention `z_cal = z / T + bias_calib`.
+Current V1 package default is DINOv3-L, `288+squish`, `mil_topk`, LayerNorm-only deltas, DCPT L2 training evidence, and calibrated raw logits.
+Do not change the V1 package default to high resolution, multiview, MetaCLIP2, H+, or 7B until the current package passes Block E and the new branch passes fresh calibration, train-package parity, and GASBench timing.
 Keep the simplest head that wins validation SN34.
 
 ## Token Ranking
@@ -278,6 +281,12 @@ Track CE and Brier separately.
 Select checkpoints by SN34.
 Do not select by accuracy only.
 
+For Block F, prefer LPT-style pairwise training over heavier focal-first training.
+Use clean and distorted views of the same image in the same batch.
+Block F pairwise loss starts as `CE + 0.25*Brier + KL(clean, distorted) + MSE(logits_clean, logits_distorted)`.
+The KL/MSE terms are included to improve robustness without deliberately over-sharpening logits.
+Focal loss remains allowed, but only with an explicit Brier and calibrated-SN34 gate because SN34 penalizes poor calibration more than NTIRE ROC-AUC benchmarks do.
+
 ## Calibration Architecture
 Use post-hoc calibration.
 Freeze model.
@@ -302,6 +311,11 @@ A calibrator fitted for one resolution or head is invalid after resolution/head/
 Current project calibrator computes `z_cal = z / T + bias_calib`.
 Fold this convention into a linear head with `W_new = W / T` and `b_new = b / T + bias_calib` when mathematically compatible.
 Use the older pre-scale formula `b_new = (b + bias_calib) / T` only for calibrators explicitly saved with that convention.
+Add scalar logit-shift calibration as the next calibration layer before any rental run.
+The logit-shift branch follows `arXiv:2602.01973`, but it is accepted only by local Brier/SN34 evidence because the paper reports accuracy gains, not guaranteed Brier targets.
+Compose shift as `z_cal = z / T + bias_calib - [alpha, -alpha]`.
+Fit alpha on target-style samples such as `val_gas_recent + val_static`.
+Reject scalar shift if any required slice regresses by more than `0.01` SN34 or if train-package parity changes beyond tolerance.
 
 ## Distortion Curriculum
 Day-0 verification must grep `gasbench/src/gasbench/` for explicit augmentation constants.
@@ -370,11 +384,11 @@ Then lock tuning mode.
 Then test SWA or EMA.
 Every stage records its report under `artifacts/reports/`.
 Every locked candidate records manifest sha256, code hash, locked resolution, head mode, tuning mode, and calibrator mode.
-LayerNorm-only tuning won on `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off`.
-Current next architecture step is multi-slice and held-out-family validation before package export.
+LayerNorm-only tuning plus DCPT L2 won on `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off`.
+Multi-slice, held-out-family, document replay, and C.2.11 calibration diagnostics are done for the current candidate. Current next architecture step is package export and train-package parity, not more architecture search.
 
 Failure-directed research rule:
-Do not add FGTS, DCPT, PE/MetaCLIP2, LoRA, high resolution, or multiview until the current LayerNorm winner has multi-slice and held-out-family evidence.
+Do not add FGTS, PE/MetaCLIP2, LoRA, high resolution, or multiview until the current DCPT L2 LayerNorm winner has package and GASBench evidence. DCPT is already part of the current winner.
 If distorted or low-quality slices fail, use DCPT-style clean/degraded consistency because it is training-only and adds no package inference cost.
 If held-out-generator or generator-family slices fail, use data family/type balancing first, then test FGTS or a heterogeneous frozen backbone.
 If Brier or ECE fails, fix calibration before architecture.
@@ -395,13 +409,20 @@ Use these fields for B.2 data audit, sampler diagnosis, replay balancing, and LO
 DINOv3-L remains the first serious rented-GPU backbone.
 H100/A6000/A100 rental changes feasible training batch size, high-resolution debug speed, and full/LoRA fine-tune feasibility.
 Rental VRAM does not remove package inference, ZIP size, train-package parity, or GASBench runtime gates.
-DINOv3-H, DINOv3-7B, MetaCLIP2, dynamic resolution, deep supervision, SCL, and drop-path belong to Block F/F+ after DINOv3-L has a package-safe candidate.
+DINOv3-H+, MetaCLIP2, dynamic resolution, deep supervision, SCL, and drop-path belong to Block F/F+ after DINOv3-L has a package-safe candidate.
 Do not promote a larger backbone until DINOv3-L has passed package preflight and GASBench gates or the user explicitly approves a research rental branch.
 LoRA is a Block F experiment, not the current V1 package default.
-Use ranks `{8, 16, 32}` with alpha `2r`, merge LoRA before export, and never import PEFT in submitted package code.
+Use ranks `{8, 16, 32}` with alpha `2r`; make `r=32, alpha=64` the main high-capacity LoRA rental branch, merge LoRA before export, and never import PEFT in submitted package code.
 High-resolution `384/448/512` and multiview/TTA are Block F/F+ branches that must pass runtime, calibration, and train-package parity before package use.
-Horizontal flip or crop/direct-resize multiview fuses logits before softmax.
+Horizontal flip or crop/direct-resize multiview fuses logits before softmax, then calibrates the fused logits.
 Do not use probability averaging for model or view fusion.
+Prefer DINOv3-H+ at `512` as the primary high-resolution scale branch. It is the highest-EV large single-backbone candidate because it gives 1024 ViT/16 patch tokens, keeps package size practical, and aligns with NTIRE 2026 high-resolution DINOv3 evidence.
+Try a heterogeneous DINOv3-L plus MetaCLIP2/PE route as the primary SN34/Brier branch after F.2 because decorrelated logits can improve calibration and Brier when fused in logit space.
+A 7B-class route is allowed only as a Block-F+ slot-3 ceiling experiment, likely at `288`, because package size, upload practicality, batched runtime, and validator VRAM risk can erase training-time gains.
+7B may replace H+ only if it beats H+ by at least `0.005` calibrated SN34, has Brier no worse than H+, proves ZIP/upload viability, and estimates a full 55k image benchmark <= `4h`.
+Do not use arbitrary `1100` resolution. If very-high-resolution research is attempted, use deterministic multiples of 16 such as `1024` or `1152`, and keep them research-only unless runtime, parity, and calibration pass.
+Mixed-size training is allowed in Block F with resolution buckets such as `288/384/448/512`; submitted package inference must lock one deterministic resolution or one deterministic multiview schedule and must be freshly calibrated.
+Patch-level MIL supervision, SimLBR/LBR-style real-boundary regularization, and DOCL-style multi-layer feature consistency are Block F/F+ fixes for observed failures, not V1 defaults.
 
 ## Two-Expert Architecture
 Expert A is broad DINOv3 route.

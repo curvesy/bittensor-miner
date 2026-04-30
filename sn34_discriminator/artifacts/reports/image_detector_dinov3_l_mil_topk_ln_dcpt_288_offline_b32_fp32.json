@@ -1,0 +1,47 @@
+{
+  "batch_sizes": [
+    32
+  ],
+  "dtypes": [
+    "fp32"
+  ],
+  "gpu_available": false,
+  "load_ms": 9187.826025001414,
+  "network_blocked": true,
+  "package_dir": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288",
+  "results": [
+    {
+      "batch_size": 32,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 58045.380315998045,
+      "finite": true,
+      "logits_signature": [
+        1.2763133,
+        0.67352915,
+        1.34018898,
+        0.67711288,
+        1.30568314,
+        0.67140603,
+        1.28401792,
+        0.63952488,
+        1.31982446,
+        0.62964904,
+        1.25885785,
+        0.63325685,
+        1.26388633,
+        0.63031662,
+        1.26118815,
+        0.66579664
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        32,
+        2
+      ],
+      "test_dtype": "fp32"
+    }
+  ],
+  "status": "pass",
+  "weights_path": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/trainable_params.safetensors"
+}

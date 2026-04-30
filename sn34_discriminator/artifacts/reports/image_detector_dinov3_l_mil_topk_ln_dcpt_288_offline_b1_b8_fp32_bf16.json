@@ -1,0 +1,116 @@
+{
+  "batch_sizes": [
+    1,
+    8
+  ],
+  "dtypes": [
+    "fp32",
+    "bf16"
+  ],
+  "golden_report": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/golden_logits.json",
+  "golden_status": "created",
+  "gpu_available": false,
+  "load_ms": 9570.139838004252,
+  "network_blocked": true,
+  "package_dir": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288",
+  "results": [
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 1750.4326449998189,
+      "finite": true,
+      "logits_signature": [
+        1.27631342,
+        0.67352915
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 8,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 14699.088818997552,
+      "finite": true,
+      "logits_signature": [
+        1.2763133,
+        0.67352915,
+        1.34018898,
+        0.67711288,
+        1.30568314,
+        0.67140603,
+        1.28401792,
+        0.63952488,
+        1.31982446,
+        0.62964904,
+        1.25885785,
+        0.63325685,
+        1.26388633,
+        0.63031662,
+        1.26118815,
+        0.66579664
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        8,
+        2
+      ],
+      "test_dtype": "fp32"
+    },
+    {
+      "batch_size": 1,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 7259.2951510014245,
+      "finite": true,
+      "logits_signature": [
+        1.26438153,
+        0.67124426
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        1,
+        2
+      ],
+      "test_dtype": "bf16"
+    },
+    {
+      "batch_size": 8,
+      "device": "cpu",
+      "dtype": "torch.float32",
+      "elapsed_ms": 60885.24433800194,
+      "finite": true,
+      "logits_signature": [
+        1.26438153,
+        0.67124426,
+        1.33965588,
+        0.67124426,
+        1.29126525,
+        0.65511405,
+        1.27513504,
+        0.63360709,
+        1.31277215,
+        0.62554199,
+        1.24287462,
+        0.63360709,
+        1.25362813,
+        0.62285364,
+        1.25362813,
+        0.65511405
+      ],
+      "max_repeat_diff": 0.0,
+      "shape": [
+        8,
+        2
+      ],
+      "test_dtype": "bf16"
+    }
+  ],
+  "status": "pass",
+  "weights_path": "packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/trainable_params.safetensors"
+}
