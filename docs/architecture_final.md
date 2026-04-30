@@ -186,6 +186,9 @@ Resolution is selected by calibrated SN34, Brier/ECE, train-package parity, and 
 Every accepted inference resolution has its own calibrator.
 Changing resolution invalidates prior train-package parity and calibration.
 Compare resize strategies: center crop, squish/direct resize, and random resized crop.
+Current local lock is `288 + squish`.
+Letterbox was tested as a diagnostic and did not beat `288 + squish`.
+`320 + squish` slightly helped the old frozen CLS reference but did not beat the current `mil_topk + hard_bucket` candidate.
 The selected resize strategy must be mirrored exactly in package code.
 
 ## DINOv3 Feature Design
@@ -203,6 +206,11 @@ Compare CLS-only, CLS plus mean patch, and MAC head.
 Compare attention pooling as a separate head mode.
 Compare MAC against MIL top-k before locking the final C.2 head.
 MIL top-k applies a shared patch classifier, ranks patches by synthetic evidence, averages the top `max(8, ceil(0.1 * N_patches))`, and fuses patch evidence with global logits.
+Current local C.2 head lock is `mil_topk`.
+Current local C.2 sampler lock is `hard_bucket`.
+Current local C.2 loss lock is forensic loss with focal gamma `2.0`.
+Current local C.2 tuning lock is `layernorm`.
+Current local C.2 score is SN34 `0.885354` on locked `288+squish` validation.
 Keep the simplest head that wins validation SN34.
 
 ## Token Ranking
@@ -362,6 +370,38 @@ Then lock tuning mode.
 Then test SWA or EMA.
 Every stage records its report under `artifacts/reports/`.
 Every locked candidate records manifest sha256, code hash, locked resolution, head mode, tuning mode, and calibrator mode.
+LayerNorm-only tuning won on `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off`.
+Current next architecture step is multi-slice and held-out-family validation before package export.
+
+Failure-directed research rule:
+Do not add FGTS, DCPT, PE/MetaCLIP2, LoRA, high resolution, or multiview until the current LayerNorm winner has multi-slice and held-out-family evidence.
+If distorted or low-quality slices fail, use DCPT-style clean/degraded consistency because it is training-only and adds no package inference cost.
+If held-out-generator or generator-family slices fail, use data family/type balancing first, then test FGTS or a heterogeneous frozen backbone.
+If Brier or ECE fails, fix calibration before architecture.
+
+FGTS/Fisher token selection:
+Treat FGTS as a patch-token A/B against `mil_topk`, not as a replacement default.
+Try top-K patch-token pooling with K values `10`, `25`, and `50`.
+Lock only if calibrated SN34 or LOGO improves without Brier regression.
+
+Generator taxonomy:
+Manifests and reports should include `generator_family_type` where possible.
+Use first-pass values `diffusion_unet`, `diffusion_dit`, `flow_matching`, `gan`, `autoregressive`, `var`, `face_swap`, `inpainting_edit`, and `unknown`.
+Manifests and reports should include `deepfake_type` where possible.
+Use first-pass values `full_synthesis`, `face_swap`, `face_reenactment`, `document`, `satellite_remote`, `semisynthetic`, `localized_edit`, and `unknown`.
+Use these fields for B.2 data audit, sampler diagnosis, replay balancing, and LOGO interpretation.
+
+## Rental Backbone Policy
+DINOv3-L remains the first serious rented-GPU backbone.
+H100/A6000/A100 rental changes feasible training batch size, high-resolution debug speed, and full/LoRA fine-tune feasibility.
+Rental VRAM does not remove package inference, ZIP size, train-package parity, or GASBench runtime gates.
+DINOv3-H, DINOv3-7B, MetaCLIP2, dynamic resolution, deep supervision, SCL, and drop-path belong to Block F/F+ after DINOv3-L has a package-safe candidate.
+Do not promote a larger backbone until DINOv3-L has passed package preflight and GASBench gates or the user explicitly approves a research rental branch.
+LoRA is a Block F experiment, not the current V1 package default.
+Use ranks `{8, 16, 32}` with alpha `2r`, merge LoRA before export, and never import PEFT in submitted package code.
+High-resolution `384/448/512` and multiview/TTA are Block F/F+ branches that must pass runtime, calibration, and train-package parity before package use.
+Horizontal flip or crop/direct-resize multiview fuses logits before softmax.
+Do not use probability averaging for model or view fusion.
 
 ## Two-Expert Architecture
 Expert A is broad DINOv3 route.
@@ -402,6 +442,13 @@ MetaCLIP2 route is useful because errors may decorrelate from DINOv3.
 Train MetaCLIP2 route as frozen feature plus linear probe first.
 Do not block V1 or V2 on MetaCLIP2.
 Package only if runtime, imports, and offline construction are safe.
+
+## PE / Perception Encoder Branch
+PE or Perception Encoder is a Block F/F+ frozen-probe candidate for OOD generator robustness.
+Treat PE as a heterogeneous backbone, not a replacement for the current DINOv3-L V1 path.
+Train frozen features plus a calibrated linear head first.
+Fuse with DINOv3 only in logit space after both individual routes pass calibration and runtime checks.
+Do not ship PE in V1 unless the single DINOv3 package has already cleared Block D and E.
 
 ## Video Architecture
 Video input is `[B, T, 3, H, W]` uint8 RGB.

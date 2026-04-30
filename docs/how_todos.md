@@ -297,7 +297,7 @@ Manifest minimum:
 sample_id, dataset, dataset_revision, split, local_path, hf_path, label,
 media_type, modality, generator_family, generator_model, generator_hotkey,
 gasstation_week, width, height, sha256, phash, license, gated, c2pa_present,
-provenance_json_sha256, source_access_mode
+provenance_json_sha256, source_access_mode, generator_family_type, deepfake_type
 ```
 
 Data policy:
@@ -308,6 +308,20 @@ Snapshot/local cache is for pushable training.
 Validation and calibration are disjoint.
 GAS-Station freshness is targeted around 30 percent in aggressive image training, not treated as documented validator weighting.
 ```
+
+Generator taxonomy:
+
+```text
+generator_family_type values:
+  diffusion_unet, diffusion_dit, flow_matching, gan, autoregressive,
+  var, face_swap, inpainting_edit, unknown
+
+deepfake_type values:
+  full_synthesis, face_swap, face_reenactment, document, satellite_remote,
+  semisynthetic, localized_edit, unknown
+```
+
+Use these fields for B.2 audits, hard-bucket sampler diagnosis, replay balancing, LOGO grouping, and OOD failure analysis.
 
 ## Step 6: Build Metrics And Evaluation
 Goal: match GASBench scoring closely enough that local model selection is meaningful.
@@ -370,18 +384,18 @@ Current C.2 rule:
 
 Do not jump straight from frozen probe to one giant training run. Use sequential greedy locking:
 
-1. Run resolution sweep at `224`, `288`, `384`, `448`, `512`.
-2. Recalibrate per resolution.
-3. Compare resize strategy: `center_crop`, `squish`, `random_resized_crop`.
-4. Lock resolution and resize strategy by calibrated SN34, Brier/ECE, and GASBench batched inference.
-5. Run focal gamma sweep only after resolution is locked.
-6. Add hierarchical augmentation only after the loss gate is clear.
-7. Test canonical AugMix `m=3,w=3,d=-1` only as an optional augmentation ablation.
-8. Test pairwise distortion consistency only after base augmentation is stable.
-9. Add family-diverse hard sampler before head/tuning comparisons.
-10. Compare `cls`, `mac`, `attn_pool`, and `mil_topk`; patch-aware heads are mandatory to test.
-11. Compare frozen versus LayerNorm-only tuning.
-12. Add SWA/EMA only as an optional stabilizer.
+1. Done locally: run resolution sweep at `224`, `288`, `384`; follow-up tested `256/288/320/336` and `letterbox`.
+2. Current local lock: `288 + squish` with per-resolution calibration.
+3. Keep `448/512` for rental/debug timing only; do not spend more local RTX 3070 time there unless the package/runtime hypothesis changes.
+4. Done locally: compare `cls`, `mac`, `attn_pool`, and `mil_topk`; current head lock is `mil_topk`.
+5. Done locally: compare sampler off versus family-diverse hard sampler; current sampler lock is `hard_bucket`.
+6. Current best local config is `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off + layernorm`.
+7. Done locally: compare frozen versus LayerNorm-only tuning on exactly that current best config.
+8. LayerNorm-only won: locked SN34 `0.885354`, Brier `0.026131`, MCC `0.926687`, semisynthetic FNR `0.000000`.
+9. Next implementation/run: multi-slice validation and LOGO/held-out-family evaluation before packaging.
+10. Retry augmentation only as JPEG/degradation-focused augmentation, not generic heavier L3/L4, because current L2 generic augmentation regressed.
+11. Test canonical AugMix `m=3,w=3,d=-1` only as an optional augmentation ablation.
+12. Test pairwise distortion consistency only after the base candidate is stable; reject if Brier/SN34 worsens.
 13. Do not run a combinatorial grid.
 
 1. Accept license for selected DINOv3 checkpoint.
@@ -415,6 +429,13 @@ Do not jump straight from frozen probe to one giant training run. Use sequential
 29. Fit calibrator after training and refit when resolution/head/tuning changes.
 30. Render offline package with hard-coded preprocessing.
 31. Run preflight, train-package parity at locked resolution, debug, small, and gasstation-only before any push decision.
+
+Rental GPU rule:
+
+1. First serious rental run stays DINOv3-L, because this is the model family already validated locally and package-size/runtime risk is known.
+2. H100/A6000/A100 lets us train faster or larger, but it does not remove BitMind/GASBench package inference constraints.
+3. DINOv3-H/7B, MetaCLIP2, dynamic resolution, deep supervision, SCL, and LoRA-heavy branches are later Block F/F+ experiments after DINOv3-L clears D/E gates.
+4. Submitted packages must still emit raw `[B,2]` logits, include the locked preprocessing, and pass parity at the locked resolution.
 
 DINO processor inspection:
 

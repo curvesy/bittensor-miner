@@ -34,6 +34,25 @@ Current best local baseline:
 - validation synthetic FNR: `0.078667`
 - validation semisynthetic FNR: `0.250000`
 
+Current locked local C.2 comparison path:
+
+- Active split: `sn34_discriminator/artifacts/manifests/block_b2_candidate_image_splits_size_safe.parquet`
+- Evaluation preprocessing: `288 + squish`
+- Per-resolution calibration: required
+- Best frozen reference on this locked path: SN34 `0.783086`, Brier `0.050609`, ECE `0.011006`, MCC `0.868093`
+- Current best local C.2 candidate: DINOv3-L, `tuning_mode=layernorm`, `head_mode=mil_topk`, `loss=forensic`, `focal_gamma=2.0`, `augmentation=off`, `sampler=hard_bucket`, `dcpt_level=l2`, `dcpt_kl_weight=0.25`, `eval=288+squish`
+- Current best local C.2 SN34: `0.887507`
+- Current best local C.2 Brier: `0.025732`
+- Current best local C.2 MCC: `0.929341`
+- Current best local C.2 ECE: `0.011378`
+- Current best local C.2 real FPR: `0.033333`
+- Current best local C.2 synthetic FNR: `0.037333`
+- Current best local C.2 semisynthetic FNR: `0.046512`
+- Current best local C.2 report: `sn34_discriminator/runs/experiments/c2_dcpt_l2_layernorm_mil_topk_forensic_g20_hardbucket_eval288_squish/train_report.json`
+- Current best local C.2 trainable parameters: `108,549` / `303,137,797` (`0.0358%`)
+- Hard-bucket plus LayerNorm fixed the previous semisynthetic-FNR weakness on the locked validation split.
+- DCPT L2 improved locked SN34 and the distorted/GAS-old weaknesses, but document robustness is now the main warning slice.
+
 Correct scoring rule:
 
 - SN34 is not a linear weighted sum.
@@ -78,15 +97,18 @@ These references guide the next local candidate path. They are not automatic tru
 
 - NTIRE 2026 robust AI-generated image detection: `arXiv:2604.11487`. The public challenge emphasizes transformed in-the-wild images, broad generator coverage, and high-resolution DINOv3-style systems. It optimizes ROC AUC, not SN34.
 - LOGER: `arXiv:2604.03558`. Uses local/global routes, multi-resolution vision foundation models, MIL top-k patch aggregation, dual-level supervision, and logit-space fusion.
+- NTIRE 2026 Robust Deepfake Detection report: `arXiv:2604.24163`. Confirms degradation training, foundation-model scaling, DINOv3-family solutions, dynamic/high-resolution training ideas, deep supervision, and SCL/drop-path style auxiliaries in top methods. Treat these as Block F or late C.2 candidate ideas, not as automatic local defaults.
 - HEDGE: `arXiv:2604.03555`. Uses heterogeneous routes: staged DINOv3, higher-resolution branch, MetaCLIP2 branch, logit-space fusion, and gating. Keep the idea, but do not build an ensemble before a single package is stable.
 - GenD: `arXiv:2508.06248`. LayerNorm-only adaptation with L2-normalized features is a cheap local branch. Caveat: its strongest setting relies on paired real/fake structure; BitMind data is mostly unpaired across generators, so treat it as an experiment, not a guaranteed lift.
 - Effort: `arXiv:2411.15633`, ICML 2025. Orthogonal/SVD subspace adaptation is real and promising, but more complex than GenD; defer until the simpler C.2 path has a package-worthy candidate.
 - DINOv3 cross-generator token ranking: `arXiv:2511.22471`. Patch tokens carry important authenticity signal; do not rely only on CLS/register summary tokens.
+- ScaleDF/scaling-law evidence supports data-centric diversity: generator-family and real-domain diversity matter more than raw image count alone. Keep family-diverse sampling and replay when adding new GAS weeks.
 
 Important framing rule:
 
 - NTIRE-style methods often optimize ROC AUC. BitMind SN34 is `sqrt(MCC_norm^1.2 * Brier_norm^1.8)`, so calibration can dominate. A method that improves AUC but worsens Brier or ECE can lose SN34 and must be rejected.
 - High resolution is allowed by GASBench package config, but it must pass batched inference, calibration, and package parity gates. A rented H100/B200 for training does not remove validator/package inference constraints.
+- Renting H100/A6000/A100 improves training throughput and VRAM, not the submitted package contract. The first rental GPU candidate remains DINOv3-L; DINOv3-H/7B, MetaCLIP2, two-expert fusion, dynamic resolution, deep supervision, and LoRA-heavy branches are later only after DINOv3-L clears D/E gates.
 
 ## 1. Current Truth
 
@@ -145,14 +167,16 @@ Block A: Plumbing, contract, package safety.
 Block B: Candidate data and splits.
 
 - Status: complete for first real candidate baseline.
-- Done: broad cache, strict dedupe, pHash leakage fix, coverage gate pass, balanced candidate split.
-- Remaining: size-safe manifest, bigger rental-grade v2 data, more GAS weeks if available, validation slice builder.
+- Done: broad cache, strict dedupe, pHash leakage fix, coverage gate pass, balanced candidate split, size-safe manifest, active size-safe split default, validation slices.
+- Remaining: bigger rental-grade v2 data, more GAS weeks if available, dataset-audit cleanup, DVC/manifest tracking discipline.
 
 Block C: Local research and training.
 
 - Status: started.
-- Done: DINOv3-B frozen probe, DINOv3-L frozen probe, calibration, failure buckets.
-- Remaining: hard-bucket sampler, forensic loss wiring, MAC/token-ranked head, GenD LayerNorm-only branch, SWA, multi-epoch DINOv3-L, validation slices, LOGO.
+- Done: DINOv3-B frozen probe, DINOv3-L frozen probe, calibration, failure buckets, forensic loss wiring, augmentation module/smoke, family-diverse hard-bucket sampler, patch-aware head modes, resolution/resize sweep, locked `288+squish` local eval path, and local head/sampler ablations.
+- Done now: C.2.5 GenD/LayerNorm-only A/B on the current best config.
+- Remaining immediate: C.2.9 multi-slice validation and C.2.10 LOGO/held-out-family evaluation for the LayerNorm winner.
+- Remaining after validation: optional SWA/EMA only if validation exposes instability, final calibration/package gate, and Block D export.
 
 Block D: Package real candidate.
 
@@ -383,6 +407,23 @@ Acceptance:
 - >= `5,000` semisynthetic/hard rows if available.
 - Face-swap and FakeClue-style samples are not underrepresented.
 
+### B.2.4b Generator And Deepfake-Type Taxonomy
+
+Task:
+
+- Add or infer `generator_family_type` in the manifest and audit reports.
+- Allowed first-pass values: `diffusion_unet`, `diffusion_dit`, `flow_matching`, `gan`, `autoregressive`, `var`, `face_swap`, `inpainting_edit`, `unknown`.
+- Add or infer `deepfake_type` in the manifest and audit reports.
+- Allowed first-pass values: `full_synthesis`, `face_swap`, `face_reenactment`, `document`, `satellite_remote`, `semisynthetic`, `localized_edit`, `unknown`.
+- Report train/val/calibration counts by `generator_family_type`, `deepfake_type`, `generator_family`, and dataset.
+- Use this taxonomy to diagnose whether the sampler/replay buffer is overfitting old GAN or face-swap artifacts while under-covering diffusion, DiT, flow, VAR, and localized-edit cases.
+
+Acceptance:
+
+- Reports show no hidden collapse to one generator family type.
+- If `diffusion_unet + diffusion_dit + flow_matching + var` is materially underrepresented, B.2 records it as an OOD risk before Block F.
+- The hard-bucket sampler may use this taxonomy only as a balancing signal; it must not create leakage or let one type dominate batches.
+
 ### B.2.5 Dataset Failure Audit
 
 Task:
@@ -544,6 +585,7 @@ Task:
 - Evaluate `224`, `288`, `384`, `448`, and `512` on the size-safe candidate validation split.
 - Do not use `488` or any non-multiple-of-16 resolution for ViT/16.
 - Compare resize strategies: `center_crop`, `squish`, and `random_resized_crop`.
+- `letterbox` is implemented as an additional diagnostic strategy, but it did not beat `288+squish` in the current frozen-reference sweep.
 - `squish` means direct resize to the target square size while ignoring aspect ratio; it preserves full image content and is a serious forensic candidate.
 - The selected resize strategy must be mirrored exactly in package `model.py`.
 - Re-fit calibrator per resolution on the balanced calibration split.
@@ -553,9 +595,14 @@ Task:
 Acceptance:
 
 - Lock a resolution only if calibrated SN34 improves over the baseline, Brier does not regress by more than `0.005`, and GASBench debug runtime margin is >= `25%`.
-- Expected default target is `384`.
+- Local C.2.0 lock is currently `288 + squish` from the full size-safe DINOv3-L sweep.
+- Focused follow-up tested `256/288/320/336` and `letterbox`; `320+squish` slightly helped the old frozen CLS reference but did not beat the actual current best `mil_topk+hard_bucket` candidate.
+- Treat `288 + squish` as the fixed local evaluation path for C.2.1 through C.2.7 unless a later ablation beats it cleanly.
+- Do not spend more local RTX 3070 time on `448` or `512` now that `384` already lost to `288` while costing about `2.5x` inference time.
+- Re-open `448` and `512` only on the rental-GPU branch in Block F or later debug-only GASBench timing, where H100/A6000-class throughput can test whether the higher-resolution margin is real and still package-safe.
 - Aggressive target is `448`.
 - `512` is a serious candidate because NTIRE 2026 winners used it, but it is accepted only if GASBench batched runtime and calibration pass. It is not mandatory.
+- Mixed full-image/crop inference and dynamic resolution are diagnostic or Block F experiments only. They are not V1 package defaults unless runtime, parity, and calibration pass with margin.
 
 ### C.2.1 Forensic Loss Gamma Sweep
 
@@ -563,6 +610,7 @@ Task:
 
 - Update `train_frozen_probe.py` or split out `train_image.py`.
 - Add `--loss {ce_brier, forensic}`, `--focal-gamma`, `--focal-alpha`, `--label-smoothing`, `--brier-weight`, and optional `--auc-weight`.
+- When C.2.0 is locked, trainer selection must use the locked eval path with per-epoch calibration on the calibration split, not the backbone default image size.
 - Sweep focal gamma in `{1.0, 1.5, 2.0}` at focal alpha `0.5`, label smoothing `0.05`, and Brier weight `0.25`.
 - Do not hardcode gamma `2.0` as always best.
 - Optional pairwise AUC/ranking loss must use `auc_weight <= 0.05`.
@@ -613,6 +661,30 @@ Acceptance:
 - Pairwise consistency is optional and accepted only if calibrated SN34 improves and Brier does not worsen versus the single-forward baseline.
 - Report KL loss, optional feature MSE, effective batch size, and runtime impact.
 
+### C.2.2c DCPT-Style Degradation Consistency Fallback
+
+This is based on the 2026 degradation-consistent paired-training direction (`arXiv:2604.10102`). It is training-only and adds zero inference overhead if accepted.
+
+Use this only if C.2.9 shows a real `val_distorted` or low-quality weakness.
+
+Task if triggered:
+
+- For each image, build a clean view and a degraded view using realistic JPEG, resize/downscale-upscale, blur, noise, and mild color shifts.
+- Forward both views.
+- Train with the normal forensic loss on both views.
+- Add symmetric KL between clean-view and degraded-view probabilities.
+- Add feature consistency using cosine distance or MSE only if the selected model exposes stable pooled features.
+- Start with `alpha_kl` in `[0.25, 0.5]` and `beta_feature` in `[0.05, 0.25]`.
+
+Acceptance:
+
+- `val_distorted` improves.
+- `val_static` calibrated SN34 does not regress by more than `0.01`.
+- Brier and ECE do not regress.
+- Runtime impact is training-only; package inference path stays unchanged.
+- DCPT L2 with `alpha_kl=0.25` is provisionally accepted as the current C.2 candidate: locked SN34 `0.887507`, `val_distorted` SN34 `0.830044`, and GAS-old FNR `0.023952`.
+- Do not package until the document-slice regression is inspected and either mitigated or explicitly accepted as a low-row-count warning.
+
 ### C.2.3 Hard-Bucket Sampler With Family Diversity
 
 Task:
@@ -630,6 +702,9 @@ Acceptance:
 - Sampler report shows before/after bucket weights and per-family batch share.
 - A/B compare sampler off vs family-diverse hard sampler at locked resolution/loss.
 - Lock sampler only if calibrated SN34 improves and no family dominates batches.
+- Current local decision: `hard_bucket` remains locked for the local C.2 path with `layernorm + mil_topk + forensic gamma=2.0 + augmentation=off + 288/squish`.
+- Current hard-bucket result: SN34 `0.804909`, Brier `0.044615`, ECE `0.018436`, MCC `0.870674`, semisynthetic FNR `0.279070`.
+- Hard-bucket improves SN34/Brier/ECE and semisynthetic FNR versus sampler off, but real FPR worsens; multi-slice validation must watch real false positives.
 
 ### C.2.4 Head Mode A/B
 
@@ -652,12 +727,14 @@ Acceptance:
 
 - Each head reports calibrated SN34, Brier, ECE, face-swap FNR, GAS-Station FNR, and real FPR.
 - Winning head beats CLS-only on calibrated SN34 with no critical-bucket regression > `5` percentage points.
+- Current local decision: `mil_topk` is the winning head for the local path. `mac` was close, `attn_pool` did not win, and `cls` is no longer the preferred C.2 head.
 
 ### C.2.5 GenD LayerNorm-Only Tuning Branch
 
 Task:
 
 - Add `--tuning-mode={frozen, layernorm, frozen_with_metric_head}`.
+- Completed exact run: `DINOv3-L`, `288+squish`, `head_mode=mil_topk`, `loss=forensic`, `focal_gamma=2.0`, `sampler=hard_bucket`, `augmentation=off`, `tuning_mode=layernorm`.
 - For LayerNorm mode, freeze every backbone parameter with `requires_grad_(False)`.
 - Unfreeze only LayerNorm/norm parameters and the classifier head.
 - Do not use `peft`; submitted package code must never import `peft`.
@@ -673,7 +750,9 @@ Acceptance:
 
 - A/B compare frozen vs LayerNorm at locked resolution/loss/sampler/head.
 - Lock winner by calibrated SN34.
-- LayerNorm winner must not raise real FPR above `4%`.
+- LayerNorm result beats the previous frozen-backed local C.2 baseline: SN34 `0.885354` vs `0.804909`, Brier `0.026131` vs `0.044615`, MCC `0.926687` vs `0.870674`, semisynthetic FNR `0.000000` vs `0.279070`.
+- LayerNorm is locked as the current tuning winner, subject to C.2.9 multi-slice and C.2.10 LOGO gates.
+- Do not package this candidate until multi-slice, LOGO, package parity, and calibrator folding/embedding pass.
 
 ### C.2.6 Optional Effort SVD Branch
 
@@ -689,6 +768,25 @@ Acceptance:
 
 - Compare against the LayerNorm/frozen winner.
 - Lock only if calibrated SN34 improves and Brier does not regress.
+
+### C.2.6b Optional FGTS / Fisher Token Selection Branch
+
+Do not replace the current `mil_topk` winner blindly.
+
+Use FGTS only as an A/B after C.2.9 and C.2.10 explain whether patch-token selection or OOD generator behavior is still weak.
+
+Task if attempted:
+
+- Compute Fisher discriminability scores over DINOv3 patch-token positions on the training split.
+- Try top-K patch-token pooling with `K in {10, 25, 50}`.
+- Compare against `mil_topk` at the locked `(288, squish, forensic gamma=2.0, hard_bucket, layernorm)` path.
+- Keep calibration per head mode.
+
+Acceptance:
+
+- FGTS beats `mil_topk` on calibrated SN34 or improves LOGO worst-family score without Brier/ECE regression.
+- If FGTS simplifies the head but does not improve score, keep it as a diagnostic only.
+- If FGTS hurts `val_distorted`, reject it for V1 because GAS/BitMind data may be transformed.
 
 ### C.2.7 SWA / EMA Optional Stabilizer
 
@@ -769,6 +867,18 @@ Acceptance:
 - Save a 15-bin reliability table and diagram for every final C.2 candidate.
 - Reject calibrator if temperature is outside `[0.5, 2.0]` or absolute bias exceeds `1.0`, unless a report explicitly justifies the exception.
 - If logits are clipped before softmax, use the same `[-15, 15]` clipping in training, evaluation, and package code.
+
+### C.2.12 Failure-Directed Research Decision
+
+Do not add another paper idea until C.2.9 and C.2.10 identify the failure mode.
+
+Decision map:
+
+- If `val_distorted` or `val_low_quality` fails, try C.2.2c DCPT-style degradation consistency before heavier random augmentation.
+- If LOGO or held-out-family fails, improve B.2 family/type balance, then test FGTS and PE/MetaCLIP2 frozen probes.
+- If face or semisynthetic slices fail, inspect `mil_topk` patch evidence and consider local-crop or GLASS-style diagnostic, not a V1 package default.
+- If Brier/ECE fails, fix calibration before changing architecture.
+- If runtime fails, reduce multiview/high-resolution ideas before changing the trained model.
 
 ### C.2 Exit Gate
 
@@ -936,9 +1046,15 @@ Required before renting:
 
 Candidate experiments:
 
-- DINOv3-L full fine-tune at 224 or 288.
-- DINOv3-L LoRA rank 8 or 16, training-side PEFT only, merged before export.
-- DINOv3-H+ LoRA if memory/budget allow.
+- First rental candidate remains DINOv3-L, using the C.2 locked package contract first (`288+squish`, `mil_topk`, forensic gamma `2.0`, hard-bucket/replay data policy unless C.2.5 changes it).
+- DINOv3-L full fine-tune at 224, 288, or the best package-safe high-resolution candidate from Block F debug timing.
+- DINOv3-L LoRA ranks `{8, 16, 32}` with `alpha=2r`, training-side PEFT only, merged before export.
+- LoRA runs require CE warmup before forensic/focal loss, gradient checkpointing if high-resolution, and LOGO/Brier gates after every serious run.
+- Dynamic resolution, deep supervision on late backbone layers, SCL auxiliary loss, stochastic depth/drop-path `0.1`, and MAC dropout are Block F/Late-C.2 ablations. Do not make them local C.2 blockers.
+- High-resolution debug branch: re-test `384`, `448`, and `512` with GASBench timing and per-resolution calibration. These are not V1 defaults unless runtime and parity pass.
+- Multiview/TTA branch: evaluate horizontal flip and limited crop/direct-resize multiview by averaging logits before softmax. This is a ceiling/rental experiment first, not the V1 package default.
+- Heterogeneous frozen-probe branch: test PE/Perception Encoder or MetaCLIP2 frozen probe, then logit-space fusion with DINOv3-L only if the single model already passed package gates.
+- DINOv3-H+ LoRA if memory/budget allow and DINOv3-L package/runtime is already proven.
 - GenD-style LayerNorm-only branch only if local C.2 GenD was promising or provides a useful heterogeneous error profile.
 - Optional two-expert fusion only after single-expert package is stable.
 
@@ -1073,39 +1189,43 @@ B.2 leftovers that can run in parallel with C.2.0:
 5. Keep `metadata/dataset_audit.csv` current for failed or zero-row datasets.
 6. Keep validation slices rebuilt from the active size-safe split.
 7. Keep DVC/manifest sha256 tracking in every train report.
+7a. Add `generator_family_type` and `deepfake_type` audit columns/reports before any Block F data widening run.
 
 C.2 sequential execution:
 
-8. Add C.2.0 resolution sweep evaluator. Lock resolution by calibrated SN34 and GASBench debug runtime margin.
-9. Add C.2.1 forensic loss gamma sweep. Lock loss config.
-10. Add C.2.2 hierarchical augmentation L1-L4 and canonical AugMix optional branch. Lock augmentation policy.
-11. Add C.2.2b pairwise distortion consistency. Keep optional; reject if Brier/SN34 worsens.
-12. Add C.2.3 family-diverse hard-bucket sampler. Lock sampler on/off.
-13. Add C.2.4 head mode A/B: `cls -> mac -> attn_pool -> mil_topk`. Lock head.
-14. Add C.2.5 GenD LayerNorm-only A/B. Lock tuning mode.
-15. Add C.2.7 SWA/EMA optional stabilizer. Lock only if it helps.
-16. Train C.2.8 DINOv3-L candidate v2 with all locked configs.
-17. Run C.2.9 multi-slice validation with bootstrap CI.
-18. Run C.2.10 Leave-One-Generator-Out evaluation.
-19. Run C.2.11 calibration at locked `(resolution, head_mode, tuning_mode)` and fold or embed calibrator.
+8. Done: add C.2.0 resolution sweep evaluator. Local lock is `288 + squish`; `448/512` are deferred to rental/debug timing.
+9. Done: wire locked `288 + squish` calibrated eval into the trainer and use it as the checkpoint-selection path for local C.2 ablations.
+10. Done enough for current path: wire C.2.1 forensic loss. Current best uses `focal_gamma=2.0`; gamma `1.0` remains optional low-value completeness.
+11. Done as module/smoke only: add C.2.2 hierarchical augmentation L1-L4 and canonical AugMix optional branch. Current local winner keeps augmentation `off`; next augmentation retry should be JPEG/degradation-focused, not generic heavier augmentation.
+12. Deferred optional: add C.2.2b pairwise distortion consistency only after C.2.5 if Brier/SN34 still need robustness help.
+13. Done: add C.2.3 family-diverse hard-bucket sampler. Current local lock is `hard_bucket`.
+14. Done: add C.2.4 head mode A/B. Current local lock is `mil_topk`.
+15. Done: add/run C.2.5 GenD LayerNorm-only A/B on `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off`. Current lock is `tuning_mode=layernorm`.
+16. Optional: add C.2.7 SWA/EMA stabilizer only if validation exposes instability or Brier drift.
+17. Treat the 1-epoch LayerNorm run as the current C.2.8 candidate unless validation shows it needs a longer run.
+18. Done: run C.2.9 multi-slice validation with bootstrap CI. Result: `val_static`, `val_faces`, and `val_low_quality` are strong; `val_distorted`, `val_documents`, and GAS-old FNR need attention.
+19. Done first-pass: run C.2.10 approximate held-out-family evaluation. Worst evaluated family is `Midjourneyv5-5K` with SN34 `0.826812`; no named-family collapse was found.
+20. Done: run C.2.2c DCPT L2 with `dcpt_kl_weight=0.25`. It improves locked SN34, `val_distorted`, `val_static`, `val_faces`, `val_low_quality`, and GAS-old FNR, but regresses the small `val_documents` warning slice.
+21. Next: inspect document false positives/false negatives and decide whether to add document replay/calibration or accept the low-row-count warning.
+22. Run C.2.11 calibration at locked `(288, squish, mil_topk, layernorm, dcpt_l2)` and fold or embed calibrator.
 
 Block D:
 
-20. Export packaged candidate at locked resolution with folded or embedded calibrator.
-21. Run package preflight: offline, fp32, bf16, golden logits, no-NaN/no-Inf, batch sizes `1/8/32`.
-22. Run train-package parity at locked resolution and again after calibrator folding.
-23. ZIP and manifest with resolution/head/tuning/calibrator metadata.
+23. Export packaged candidate at locked resolution with folded or embedded calibrator.
+24. Run package preflight: offline, fp32, bf16, golden logits, no-NaN/no-Inf, batch sizes `1/8/32`.
+25. Run train-package parity at locked resolution and again after calibrator folding.
+26. ZIP and manifest with resolution/head/tuning/calibrator metadata.
 
 Block E:
 
-24. Run GASBench debug.
-25. Run GASBench small.
-26. Run GASBench GAS-Station-only.
-27. Run GASBench full only if 24-26 are clean.
+27. Run GASBench debug.
+28. Run GASBench small.
+29. Run GASBench GAS-Station-only.
+30. Run GASBench full only if 27-29 are clean.
 
 Stop:
 
-28. Stop and report. Do not rent GPU until user explicitly approves Block F based on the report.
+31. Stop and report. Do not rent GPU until user explicitly approves Block F based on the report.
 
 ## 14. What Not To Do Next
 
@@ -1144,6 +1264,12 @@ Do not remove `peft` from the training environment solely because package code c
 Do not lock AugMix to non-canonical parameters without provenance. Start with `m=3`, `w=3`, `d=-1`; sweep `m=6` only after AugMix proves useful.
 
 Do not make `512` mandatory. Include it in the resolution sweep and accept it only if calibrated SN34 and GASBench batched runtime pass.
+
+Do not make multiview/TTA a V1 package default. It belongs to Block F/F+ unless runtime, determinism, calibration, and package parity pass with margin.
+
+Do not add stateful test-time adaptation such as T2A to the first submitted package. Keep it research-only because it can break deterministic package behavior and batch-order reproducibility.
+
+Do not add randomized preprocessing to the V1 package. Use deterministic preprocessing unless an explicit adversarial-robustness branch passes parity and calibration.
 
 Do not add DeepSpeed, Lightning, DALI, FFCV, manual FlashAttention/xformers, or WebDataset/streaming loaders for the first C.2 package.
 

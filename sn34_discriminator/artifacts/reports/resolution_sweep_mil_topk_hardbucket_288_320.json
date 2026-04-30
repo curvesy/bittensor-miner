@@ -1,0 +1,222 @@
+{
+  "best": {
+    "avg_calibration_ms_per_image": 74.42681232733351,
+    "avg_inference_ms_per_image": 77.81785340201047,
+    "calibration_after": {
+      "accuracy": 0.936,
+      "balanced_accuracy": 0.9359999999999999,
+      "binary_cross_entropy": 0.16019618602575164,
+      "brier": 0.047773060421391976,
+      "ece": 0.01620963893056638,
+      "fn": 53,
+      "fp": 43,
+      "mcc": 0.8720775214474573,
+      "real_fpr": 0.05733333333333333,
+      "semisynthetic_fnr": 0.3333333333333333,
+      "sn34_score": 0.7941186589087406,
+      "synthetic_fnr": 0.07066666666666667,
+      "tn": 707,
+      "total": 1500,
+      "tp": 697
+    },
+    "calibrator": {
+      "bias": [
+        -0.4053557813167572,
+        0.4053557813167572
+      ],
+      "status": "pass",
+      "temperature": 0.5588008165359497
+    },
+    "records": "sn34_discriminator/artifacts/reports/resolution_sweep_mil_topk_hardbucket_288_320/records_288_squish.parquet",
+    "resize_strategy": "squish",
+    "resolution": 288,
+    "val_after_calibration": {
+      "accuracy": 0.9353333333333333,
+      "balanced_accuracy": 0.9353333333333333,
+      "binary_cross_entropy": 0.15098222332157488,
+      "brier": 0.04461491107782819,
+      "ece": 0.01843587599611902,
+      "fn": 50,
+      "fp": 47,
+      "mcc": 0.8706736320835851,
+      "real_fpr": 0.06266666666666666,
+      "semisynthetic_fnr": 0.27906976744186046,
+      "sn34_score": 0.8049090843905342,
+      "synthetic_fnr": 0.06666666666666667,
+      "tn": 703,
+      "total": 1500,
+      "tp": 700
+    },
+    "val_before_calibration": {
+      "accuracy": 0.928,
+      "balanced_accuracy": 0.9279999999999999,
+      "binary_cross_entropy": 0.19603772071513842,
+      "brier": 0.05462660997899154,
+      "ece": 0.07616202620846345,
+      "fn": 86,
+      "fp": 22,
+      "mcc": 0.8591337256323499,
+      "real_fpr": 0.029333333333333333,
+      "semisynthetic_fnr": 0.4883720930232558,
+      "sn34_score": 0.7666572435821231,
+      "synthetic_fnr": 0.11466666666666667,
+      "tn": 728,
+      "total": 1500,
+      "tp": 664
+    }
+  },
+  "config": {
+    "batch_size": 4,
+    "max_cal_rows": null,
+    "max_val_rows": null,
+    "resize_strategies": [
+      "squish"
+    ],
+    "resolutions": [
+      288,
+      320
+    ],
+    "seed": 34
+  },
+  "device": "cuda",
+  "head_mode": "mil_topk",
+  "head_safetensors": "sn34_discriminator/runs/experiments/c2_head_mil_topk_forensic_g20_hardbucket_eval288_squish/frozen_probe_head.safetensors",
+  "manifest": "sn34_discriminator/artifacts/manifests/block_b2_candidate_image_splits_size_safe.parquet",
+  "manifest_sha256": "4e947e907bc10ce5f1548d407f01cebcb1696d58d2e62f4f58cdcd71b25c2db1",
+  "model_name": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+  "results": [
+    {
+      "avg_calibration_ms_per_image": 74.42681232733351,
+      "avg_inference_ms_per_image": 77.81785340201047,
+      "calibration_after": {
+        "accuracy": 0.936,
+        "balanced_accuracy": 0.9359999999999999,
+        "binary_cross_entropy": 0.16019618602575164,
+        "brier": 0.047773060421391976,
+        "ece": 0.01620963893056638,
+        "fn": 53,
+        "fp": 43,
+        "mcc": 0.8720775214474573,
+        "real_fpr": 0.05733333333333333,
+        "semisynthetic_fnr": 0.3333333333333333,
+        "sn34_score": 0.7941186589087406,
+        "synthetic_fnr": 0.07066666666666667,
+        "tn": 707,
+        "total": 1500,
+        "tp": 697
+      },
+      "calibrator": {
+        "bias": [
+          -0.4053557813167572,
+          0.4053557813167572
+        ],
+        "status": "pass",
+        "temperature": 0.5588008165359497
+      },
+      "records": "sn34_discriminator/artifacts/reports/resolution_sweep_mil_topk_hardbucket_288_320/records_288_squish.parquet",
+      "resize_strategy": "squish",
+      "resolution": 288,
+      "val_after_calibration": {
+        "accuracy": 0.9353333333333333,
+        "balanced_accuracy": 0.9353333333333333,
+        "binary_cross_entropy": 0.15098222332157488,
+        "brier": 0.04461491107782819,
+        "ece": 0.01843587599611902,
+        "fn": 50,
+        "fp": 47,
+        "mcc": 0.8706736320835851,
+        "real_fpr": 0.06266666666666666,
+        "semisynthetic_fnr": 0.27906976744186046,
+        "sn34_score": 0.8049090843905342,
+        "synthetic_fnr": 0.06666666666666667,
+        "tn": 703,
+        "total": 1500,
+        "tp": 700
+      },
+      "val_before_calibration": {
+        "accuracy": 0.928,
+        "balanced_accuracy": 0.9279999999999999,
+        "binary_cross_entropy": 0.19603772071513842,
+        "brier": 0.05462660997899154,
+        "ece": 0.07616202620846345,
+        "fn": 86,
+        "fp": 22,
+        "mcc": 0.8591337256323499,
+        "real_fpr": 0.029333333333333333,
+        "semisynthetic_fnr": 0.4883720930232558,
+        "sn34_score": 0.7666572435821231,
+        "synthetic_fnr": 0.11466666666666667,
+        "tn": 728,
+        "total": 1500,
+        "tp": 664
+      }
+    },
+    {
+      "avg_calibration_ms_per_image": 95.56540486732412,
+      "avg_inference_ms_per_image": 96.53046501200879,
+      "calibration_after": {
+        "accuracy": 0.9286666666666666,
+        "balanced_accuracy": 0.9286666666666668,
+        "binary_cross_entropy": 0.1584340335790962,
+        "brier": 0.04753813964629912,
+        "ece": 0.018788606976488806,
+        "fn": 56,
+        "fp": 51,
+        "mcc": 0.8573523858202704,
+        "real_fpr": 0.068,
+        "semisynthetic_fnr": 0.35555555555555557,
+        "sn34_score": 0.7911912586769393,
+        "synthetic_fnr": 0.07466666666666667,
+        "tn": 699,
+        "total": 1500,
+        "tp": 694
+      },
+      "calibrator": {
+        "bias": [
+          -0.3370519280433655,
+          0.3370518386363983
+        ],
+        "status": "pass",
+        "temperature": 0.5526463389396667
+      },
+      "records": "sn34_discriminator/artifacts/reports/resolution_sweep_mil_topk_hardbucket_288_320/records_320_squish.parquet",
+      "resize_strategy": "squish",
+      "resolution": 320,
+      "val_after_calibration": {
+        "accuracy": 0.9333333333333333,
+        "balanced_accuracy": 0.9333333333333333,
+        "binary_cross_entropy": 0.14925128347217517,
+        "brier": 0.04447515580836845,
+        "ece": 0.023143599149698133,
+        "fn": 57,
+        "fp": 43,
+        "mcc": 0.8668176987301182,
+        "real_fpr": 0.05733333333333333,
+        "semisynthetic_fnr": 0.3488372093023256,
+        "sn34_score": 0.8044055075982277,
+        "synthetic_fnr": 0.076,
+        "tn": 707,
+        "total": 1500,
+        "tp": 693
+      },
+      "val_before_calibration": {
+        "accuracy": 0.934,
+        "balanced_accuracy": 0.9339999999999999,
+        "binary_cross_entropy": 0.19313102699522838,
+        "brier": 0.053538137553946416,
+        "ece": 0.07287002852130559,
+        "fn": 78,
+        "fp": 21,
+        "mcc": 0.8705176959236961,
+        "real_fpr": 0.028,
+        "semisynthetic_fnr": 0.4883720930232558,
+        "sn34_score": 0.7733276146775261,
+        "synthetic_fnr": 0.104,
+        "tn": 729,
+        "total": 1500,
+        "tp": 672
+      }
+    }
+  ],
+  "status": "pass"
+}

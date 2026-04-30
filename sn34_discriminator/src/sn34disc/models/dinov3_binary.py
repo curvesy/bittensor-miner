@@ -19,6 +19,7 @@ class BackboneSpec:
 
 
 HEAD_MODES = ("cls", "mean_patch", "mac", "attn_pool", "mil_topk")
+TUNING_MODES = ("frozen", "layernorm", "frozen_with_metric_head")
 
 
 def inspect_backbone(model_name: str, token: bool | str = True) -> BackboneSpec:
@@ -44,6 +45,7 @@ class PatchAwareBinaryHead(nn.Module):
         mode: str = "mac",
         topk_fraction: float = 0.10,
         min_topk: int = 8,
+        l2_normalize_features: bool = False,
     ):
         super().__init__()
         if mode not in {"mean_patch", "mac", "attn_pool", "mil_topk"}:
@@ -51,6 +53,7 @@ class PatchAwareBinaryHead(nn.Module):
         self.mode = mode
         self.topk_fraction = float(topk_fraction)
         self.min_topk = int(min_topk)
+        self.l2_normalize_features = bool(l2_normalize_features)
 
         if mode == "mean_patch":
             self.norm = nn.LayerNorm(hidden_size)
@@ -91,6 +94,11 @@ class PatchAwareBinaryHead(nn.Module):
     ) -> torch.Tensor:
         if patch_tokens.shape[1] == 0:
             patch_tokens = cls_token.unsqueeze(1)
+        if self.l2_normalize_features:
+            cls_token = torch.nn.functional.normalize(cls_token, p=2, dim=-1)
+            patch_tokens = torch.nn.functional.normalize(patch_tokens, p=2, dim=-1)
+            if register_tokens is not None:
+                register_tokens = torch.nn.functional.normalize(register_tokens, p=2, dim=-1)
 
         patch_mean = patch_tokens.mean(dim=1)
         if self.mode == "mean_patch":
@@ -128,12 +136,14 @@ class Dinov3BinaryClassifier(nn.Module):
         head_mode: str = "cls",
         topk_fraction: float = 0.10,
         min_topk: int = 8,
+        l2_normalize_features: bool = False,
     ):
         super().__init__()
         if head_mode not in HEAD_MODES:
             raise ValueError(f"head_mode must be one of {HEAD_MODES}, got {head_mode!r}")
         self.model_name = model_name
         self.head_mode = head_mode
+        self.l2_normalize_features = bool(l2_normalize_features)
         self.backbone = AutoModel.from_pretrained(model_name, token=token)
         hidden = int(self.backbone.config.hidden_size)
         if head_mode == "cls":
@@ -150,6 +160,7 @@ class Dinov3BinaryClassifier(nn.Module):
                 mode=head_mode,
                 topk_fraction=topk_fraction,
                 min_topk=min_topk,
+                l2_normalize_features=l2_normalize_features,
             )
 
     def freeze_backbone(self) -> None:
@@ -160,6 +171,39 @@ class Dinov3BinaryClassifier(nn.Module):
     def unfreeze_backbone(self) -> None:
         for param in self.backbone.parameters():
             param.requires_grad = True
+
+    def configure_tuning_mode(self, tuning_mode: str) -> dict[str, int | float | str]:
+        if tuning_mode not in TUNING_MODES:
+            raise ValueError(f"tuning_mode must be one of {TUNING_MODES}, got {tuning_mode!r}")
+        if tuning_mode in {"frozen", "frozen_with_metric_head"}:
+            self.freeze_backbone()
+        elif tuning_mode == "layernorm":
+            for param in self.backbone.parameters():
+                param.requires_grad = False
+            for module in self.backbone.modules():
+                if isinstance(module, nn.LayerNorm):
+                    for param in module.parameters(recurse=False):
+                        param.requires_grad = True
+            # LayerNorm has no train/eval state, but keep the backbone in train mode
+            # so future drop-path or aux-head ablations do not silently stay disabled.
+            self.backbone.train()
+        for param in self.head.parameters():
+            param.requires_grad = True
+        return self.trainable_parameter_report(tuning_mode)
+
+    def trainable_parameter_report(self, tuning_mode: str = "") -> dict[str, int | float | str]:
+        total = sum(param.numel() for param in self.parameters())
+        trainable = sum(param.numel() for param in self.parameters() if param.requires_grad)
+        backbone_trainable = sum(param.numel() for param in self.backbone.parameters() if param.requires_grad)
+        head_trainable = sum(param.numel() for param in self.head.parameters() if param.requires_grad)
+        return {
+            "tuning_mode": tuning_mode,
+            "total_parameters": int(total),
+            "trainable_parameters": int(trainable),
+            "backbone_trainable_parameters": int(backbone_trainable),
+            "head_trainable_parameters": int(head_trainable),
+            "trainable_percent": float(100.0 * trainable / max(1, total)),
+        }
 
     def _split_tokens(self, last_hidden_state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
         cls_token = last_hidden_state[:, 0]
@@ -181,6 +225,8 @@ class Dinov3BinaryClassifier(nn.Module):
         outputs = self.backbone(pixel_values=pixel_values)
         if self.head_mode == "cls":
             pooled = outputs.pooler_output if getattr(outputs, "pooler_output", None) is not None else outputs.last_hidden_state[:, 0]
+            if self.l2_normalize_features:
+                pooled = torch.nn.functional.normalize(pooled, p=2, dim=-1)
             return self.head(pooled)
         cls_token, register_tokens, patch_tokens = self._split_tokens(outputs.last_hidden_state)
         return self.head(cls_token, register_tokens, patch_tokens)
