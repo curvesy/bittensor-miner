@@ -58,6 +58,7 @@ class OfflineDinov3MilTopKLayerNorm(nn.Module):
         trainable_file="trainable_params.safetensors",
         calibrator_temperature=1.0,
         calibrator_bias=None,
+        calibrator_alpha=0.0,
         topk_fraction=0.10,
         min_topk=8,
         **kwargs,
@@ -71,6 +72,9 @@ class OfflineDinov3MilTopKLayerNorm(nn.Module):
         self.register_buffer("calibrator_temperature", torch.tensor(float(calibrator_temperature)))
         bias = calibrator_bias if calibrator_bias is not None else [0.0, 0.0]
         self.register_buffer("calibrator_bias", torch.tensor(bias).view(1, int(num_classes)))
+        # F.1 logit-shift alpha: z' = z/T + bias - [alpha, -alpha]
+        alpha = float(calibrator_alpha)
+        self.register_buffer("calibrator_alpha_shift", torch.tensor([alpha, -alpha]).view(1, int(num_classes)))
         package_dir = Path(package_dir)
         config = AutoConfig.from_pretrained(str(package_dir), local_files_only=True)
         self.num_register_tokens = int(config.to_dict().get("num_register_tokens", 0) or 0)
@@ -123,7 +127,8 @@ class OfflineDinov3MilTopKLayerNorm(nn.Module):
         outputs = self.backbone(pixel_values=x)
         cls_token, register_tokens, patch_tokens = self._split_tokens(outputs.last_hidden_state)
         logits = self.head(cls_token, register_tokens, patch_tokens)
-        return logits.float() / self.calibrator_temperature.to(logits.device) + self.calibrator_bias.to(logits.device)
+        calibrated = logits.float() / self.calibrator_temperature.to(logits.device) + self.calibrator_bias.to(logits.device)
+        return calibrated - self.calibrator_alpha_shift.to(logits.device)
 
 
 def load_model(weights_path, num_classes=2, image_size=288, image_mean=None, image_std=None, backbone_file="backbone.safetensors", **kwargs):

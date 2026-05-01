@@ -1,0 +1,35 @@
+name: image_detector_dinov3_l_mil_topk_ln_dcpt_288_b29
+version: 0.1.0
+modality: image
+dtype: bfloat16
+preprocessing:
+  resize:
+  - 288
+  - 288
+  resize_strategy: squish
+  normalize:
+    mean: &id001
+    - 0.485
+    - 0.456
+    - 0.406
+    std: &id002
+    - 0.229
+    - 0.224
+    - 0.225
+model:
+  num_classes: 2
+  weights_file: trainable_params.safetensors
+  image_size: 288
+  image_mean: *id001
+  image_std: *id002
+  backbone_file: backbone.safetensors
+  head_mode: mil_topk
+  tuning_mode: layernorm
+  topk_fraction: 0.1
+  min_topk: 8
+  calibrator_mode: embedded_forward
+  calibrator_convention: post_scale_bias
+  calibrator_temperature: 1.0
+  calibrator_bias:
+  - 0.0
+  - 0.0

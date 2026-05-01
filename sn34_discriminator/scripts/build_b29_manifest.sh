@@ -38,7 +38,7 @@ echo "=== B.2.9 Step 3: size filter ==="
 python3 -m sn34disc.data.image_size_filter \
   "${MANIFESTS}/block_b29_strict_deduped.parquet" \
   --output "${MANIFESTS}/block_b29_size_safe.parquet" \
-  --summary "${REPORTS}/block_b29_size_filter.json"
+  --report "${REPORTS}/block_b29_size_filter.json"
 
 echo "=== B.2.9 Step 4: taxonomy columns ==="
 python3 -m sn34disc.data.add_taxonomy \

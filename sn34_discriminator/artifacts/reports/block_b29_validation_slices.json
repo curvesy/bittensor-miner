@@ -1,0 +1,883 @@
+{
+  "checked_at": "2026-05-01T01:50:47.625902+00:00",
+  "min_slice_rows": 20,
+  "output_dir": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29",
+  "slices": {
+    "val_celeb_a_hq": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 17,
+      "status": "skip"
+    },
+    "val_distorted": {
+      "by_dataset_top": {
+        "47-plant-species": 10,
+        "60k-car": 160,
+        "Aslan-mingye-OCR-Quality": 64,
+        "FDDB_Dataset": 186,
+        "FaceDisguiseDatabase-image": 189,
+        "MMMG": 7,
+        "Mandrillus-Face": 194,
+        "Midjourneyv5-5K": 15,
+        "OpenScene": 6,
+        "Shooter-real": 64,
+        "SoloFace": 193,
+        "Synthetic-Dog-Images": 43,
+        "Synthetic-Images-Fire-Scenario": 10,
+        "afhq": 11,
+        "animal-10": 11,
+        "animal-90": 9,
+        "bananamark-dataset": 6,
+        "birds-525-species": 11,
+        "caltech-101": 7,
+        "caltech-256": 8,
+        "celeb-a-hq": 17,
+        "cosyn-400k": 10,
+        "cub-200-2011": 12,
+        "dtd-textures": 6,
+        "eidon-image": 8,
+        "face-swap": 19,
+        "fairface": 10,
+        "fakeclue-real-ffpp": 8,
+        "fakeclue-real-genimage": 10,
+        "fakeclue-real-satellite": 10,
+        "fashionpedia": 11,
+        "ffhq-256": 14,
+        "flickr30k": 96,
+        "food101": 7,
+        "foodseg103": 10,
+        "fruits-vegetables": 11,
+        "gasstation-generated-images": 1343,
+        "idnet-2025": 7,
+        "idoc-mugshots": 9,
+        "large-receipt-image-dataset-SRD": 19,
+        "lfw": 12,
+        "megalith-10m": 10,
+        "ms-coco-unique": 15,
+        "open-image-v7": 17,
+        "oxford-flower-102": 10,
+        "pubmedvision": 7,
+        "retrievatar": 8,
+        "sea-animals-image": 10,
+        "synthetic-dataset": 12,
+        "wikiart": 9
+      },
+      "by_generator_family_top": {
+        "": 13,
+        "Dalle-3-1M": 1,
+        "DeepFloyd/IF": 10,
+        "Flux.2": 825,
+        "Gen4": 4,
+        "Lykon/dreamshaper-8-inpainting": 14,
+        "Midjourneyv5-5K": 15,
+        "SFHQ-part1": 3,
+        "SFHQ-part2": 2,
+        "SFHQ-part3": 4,
+        "SFHQ-part4": 2,
+        "SG161222/RealVisXL_V4.0": 12,
+        "Synthetic-Dog-Images": 43,
+        "Synthetic-Images-Fire-Scenario": 10,
+        "THUDM/CogView4-6B": 10,
+        "aura-imagegen": 2,
+        "bananamark-dataset": 6,
+        "black-forest-labs/FLUX.1-dev": 10,
+        "cagliostrolab/animagine-xl-3.1": 11,
+        "deepseek-ai/Janus-Pro-7B": 12,
+        "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 9,
+        "face-swap": 19,
+        "fakeclue-fake-doc": 2,
+        "fakeclue-fake-ffpp": 2,
+        "fakeclue-fake-satellite": 2,
+        "genimage-midjourney": 4,
+        "ideogram-27k": 3,
+        "idnet-2025": 7,
+        "imagine-grok": 2,
+        "journeydb": 5,
+        "klingai-images": 2,
+        "lodestones/Chroma1-HD": 7,
+        "nano-banana-150k": 1,
+        "pica-100k": 4,
+        "prompthero/openjourney-v4": 5,
+        "receipts-i2i": 3,
+        "runwayml/stable-diffusion-v1-5-midjourney-v6": 9,
+        "stabilityai/stable-diffusion-xl-base-1.0": 9,
+        "synthetic-dataset": 12,
+        "text-to-image-2m": 1,
+        "unknown": 1883
+      },
+      "by_label": {
+        "0": 1500,
+        "1": 1500
+      },
+      "by_media_type": {
+        "real": 1500,
+        "semisynthetic": 22,
+        "synthetic": 1478
+      },
+      "distortion_note": "Distortions are applied by evaluation code at read time; manifest rows remain clean.",
+      "distortion_policy": [
+        "jpeg_q50",
+        "gaussian_blur_sigma1",
+        "downscale_2x"
+      ],
+      "gasstation_weeks": [
+        "2026W15",
+        "2026W16",
+        "2026W17",
+        "2026W18"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_distorted",
+          "phash_overlap_rows": 310,
+          "right_split": "train",
+          "sha256_overlap_rows": 1,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_distorted",
+          "phash_overlap_rows": 26,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_distorted.parquet",
+      "output_sha256": "dd4147fc546ae44e70df78e4c2be4efaaff721e021547791fe88106097c65068",
+      "rows": 3000,
+      "status": "fail"
+    },
+    "val_documents": {
+      "by_dataset_top": {
+        "Aslan-mingye-OCR-Quality": 64,
+        "fakeclue-fake-doc": 2,
+        "fakeclue-real-doc": 4,
+        "idoc-mugshots": 9,
+        "large-receipt-image-dataset-SRD": 19,
+        "receipts-i2i": 3
+      },
+      "by_generator_family_top": {
+        "fakeclue-fake-doc": 2,
+        "receipts-i2i": 3,
+        "unknown": 96
+      },
+      "by_label": {
+        "0": 96,
+        "1": 5
+      },
+      "by_media_type": {
+        "real": 96,
+        "semisynthetic": 3,
+        "synthetic": 2
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_documents",
+          "phash_overlap_rows": 0,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        },
+        {
+          "left_split": "val_documents",
+          "phash_overlap_rows": 0,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_documents.parquet",
+      "output_sha256": "3f8f4413d5d9af66dcd9093bca6e12631dbbece7688b5f67e741a22e883e43d4",
+      "rows": 101,
+      "status": "pass"
+    },
+    "val_domain_documents": {
+      "by_dataset_top": {
+        "Aslan-mingye-OCR-Quality": 64,
+        "cosyn-400k": 10,
+        "fakeclue-fake-doc": 2,
+        "fakeclue-real-doc": 4,
+        "idnet-2025": 7
+      },
+      "by_generator_family_top": {
+        "fakeclue-fake-doc": 2,
+        "idnet-2025": 7,
+        "unknown": 78
+      },
+      "by_label": {
+        "0": 78,
+        "1": 9
+      },
+      "by_media_type": {
+        "real": 78,
+        "synthetic": 9
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_domain_documents",
+          "phash_overlap_rows": 1,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_domain_documents",
+          "phash_overlap_rows": 0,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_domain_documents.parquet",
+      "output_sha256": "b9e1fa033ba37e382e3efbadae37da73d73727209c5008f9722df3dea86291ea",
+      "rows": 87,
+      "status": "fail"
+    },
+    "val_domain_faces": {
+      "by_dataset_top": {
+        "FDDB_Dataset": 186,
+        "FaceDisguiseDatabase-image": 189,
+        "SFHQ-part1": 3,
+        "SFHQ-part2": 2,
+        "SFHQ-part3": 4,
+        "SFHQ-part4": 2,
+        "SoloFace": 193,
+        "celeb-a-hq": 17,
+        "face-swap": 19,
+        "fairface": 10,
+        "fakeclue-fake-ffpp": 2,
+        "fakeclue-real-ffpp": 8,
+        "ffhq-256": 14,
+        "idoc-mugshots": 9,
+        "lfw": 12
+      },
+      "by_generator_family_top": {
+        "SFHQ-part1": 3,
+        "SFHQ-part2": 2,
+        "SFHQ-part3": 4,
+        "SFHQ-part4": 2,
+        "face-swap": 19,
+        "fakeclue-fake-ffpp": 2,
+        "unknown": 638
+      },
+      "by_label": {
+        "0": 638,
+        "1": 32
+      },
+      "by_media_type": {
+        "real": 638,
+        "semisynthetic": 19,
+        "synthetic": 13
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_domain_faces",
+          "phash_overlap_rows": 105,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_domain_faces",
+          "phash_overlap_rows": 5,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_domain_faces.parquet",
+      "output_sha256": "afc136e3dfab9c0ceb2fbbeaa9691aa8a9027eab4d725674f47782b3cb1ade52",
+      "rows": 670,
+      "status": "fail"
+    },
+    "val_domain_general": {
+      "by_dataset_top": {
+        "60k-car": 160,
+        "Dalle-3-1M": 1,
+        "MMMG": 7,
+        "Midjourneyv5-5K": 15,
+        "Shooter-real": 64,
+        "aura-imagegen": 2,
+        "bananamark-dataset": 6,
+        "caltech-101": 7,
+        "caltech-256": 8,
+        "dtd-textures": 6,
+        "eidon-image": 8,
+        "fakeclue-real-genimage": 10,
+        "fashionpedia": 11,
+        "flickr30k": 96,
+        "gasstation-generated-images": 1343,
+        "genimage-midjourney": 4,
+        "ideogram-27k": 3,
+        "imagine-grok": 2,
+        "journeydb": 5,
+        "klingai-images": 2,
+        "ms-coco-unique": 15,
+        "nano-banana-150k": 1,
+        "open-image-v7": 17,
+        "oxford-flower-102": 10,
+        "pica-100k": 4,
+        "retrievatar": 8,
+        "synthetic-dataset": 12,
+        "text-to-image-2m": 1
+      },
+      "by_generator_family_top": {
+        "": 13,
+        "Dalle-3-1M": 1,
+        "DeepFloyd/IF": 10,
+        "Flux.2": 825,
+        "Gen4": 4,
+        "Lykon/dreamshaper-8-inpainting": 14,
+        "Midjourneyv5-5K": 15,
+        "SG161222/RealVisXL_V4.0": 12,
+        "THUDM/CogView4-6B": 10,
+        "aura-imagegen": 2,
+        "bananamark-dataset": 6,
+        "black-forest-labs/FLUX.1-dev": 10,
+        "cagliostrolab/animagine-xl-3.1": 11,
+        "deepseek-ai/Janus-Pro-7B": 12,
+        "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 9,
+        "genimage-midjourney": 4,
+        "ideogram-27k": 3,
+        "imagine-grok": 2,
+        "journeydb": 5,
+        "klingai-images": 2,
+        "lodestones/Chroma1-HD": 7,
+        "nano-banana-150k": 1,
+        "pica-100k": 4,
+        "prompthero/openjourney-v4": 5,
+        "runwayml/stable-diffusion-v1-5-midjourney-v6": 9,
+        "stabilityai/stable-diffusion-xl-base-1.0": 9,
+        "synthetic-dataset": 12,
+        "text-to-image-2m": 1,
+        "unknown": 810
+      },
+      "by_label": {
+        "0": 427,
+        "1": 1401
+      },
+      "by_media_type": {
+        "real": 427,
+        "synthetic": 1401
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [
+        "2026W15",
+        "2026W16",
+        "2026W17",
+        "2026W18"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_domain_general",
+          "phash_overlap_rows": 202,
+          "right_split": "train",
+          "sha256_overlap_rows": 1,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_domain_general",
+          "phash_overlap_rows": 21,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_domain_general.parquet",
+      "output_sha256": "1cf2b4c37d8a2e1c461c430fa8897e2ebb5da59e1da11cf9bf7e7e6b9c4e257a",
+      "rows": 1828,
+      "status": "fail"
+    },
+    "val_faces": {
+      "by_dataset_top": {
+        "FDDB_Dataset": 186,
+        "FaceDisguiseDatabase-image": 189,
+        "Mandrillus-Face": 194,
+        "SoloFace": 193,
+        "celeb-a-hq": 17,
+        "face-swap": 19,
+        "fairface": 10,
+        "ffhq-256": 14,
+        "lfw": 12
+      },
+      "by_generator_family_top": {
+        "face-swap": 19,
+        "unknown": 815
+      },
+      "by_label": {
+        "0": 815,
+        "1": 19
+      },
+      "by_media_type": {
+        "real": 815,
+        "semisynthetic": 19
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_faces",
+          "phash_overlap_rows": 105,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_faces",
+          "phash_overlap_rows": 5,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_faces.parquet",
+      "output_sha256": "67b649b4a5062cf6520d1ac25dc716ddd9355957c897d5c02caac1bf711c821a",
+      "rows": 834,
+      "status": "fail"
+    },
+    "val_fakeclue_doc": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 2,
+      "status": "skip"
+    },
+    "val_fakeclue_ffpp": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 2,
+      "status": "skip"
+    },
+    "val_gas_old": {
+      "by_dataset_top": {
+        "gasstation-generated-images": 1256
+      },
+      "by_generator_family_top": {
+        "": 10,
+        "DeepFloyd/IF": 9,
+        "Flux.2": 793,
+        "Gen4": 3,
+        "Lykon/dreamshaper-8-inpainting": 12,
+        "SG161222/RealVisXL_V4.0": 11,
+        "THUDM/CogView4-6B": 9,
+        "black-forest-labs/FLUX.1-dev": 9,
+        "cagliostrolab/animagine-xl-3.1": 10,
+        "deepseek-ai/Janus-Pro-7B": 11,
+        "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 7,
+        "lodestones/Chroma1-HD": 6,
+        "prompthero/openjourney-v4": 5,
+        "runwayml/stable-diffusion-v1-5-midjourney-v6": 8,
+        "stabilityai/stable-diffusion-xl-base-1.0": 9,
+        "unknown": 344
+      },
+      "by_label": {
+        "1": 1256
+      },
+      "by_media_type": {
+        "synthetic": 1256
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [
+        "2026W15",
+        "2026W16",
+        "2026W17"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_gas_old",
+          "phash_overlap_rows": 26,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_gas_old",
+          "phash_overlap_rows": 2,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_gas_old.parquet",
+      "output_sha256": "11528b11a4452edfca3bc307ba5260267c530d6c711bb69722926bbad936b744",
+      "rows": 1256,
+      "status": "fail"
+    },
+    "val_gas_recent": {
+      "by_dataset_top": {
+        "gasstation-generated-images": 87
+      },
+      "by_generator_family_top": {
+        "": 3,
+        "DeepFloyd/IF": 1,
+        "Flux.2": 32,
+        "Gen4": 1,
+        "Lykon/dreamshaper-8-inpainting": 2,
+        "SG161222/RealVisXL_V4.0": 1,
+        "THUDM/CogView4-6B": 1,
+        "black-forest-labs/FLUX.1-dev": 1,
+        "cagliostrolab/animagine-xl-3.1": 1,
+        "deepseek-ai/Janus-Pro-7B": 1,
+        "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 2,
+        "lodestones/Chroma1-HD": 1,
+        "runwayml/stable-diffusion-v1-5-midjourney-v6": 1,
+        "unknown": 39
+      },
+      "by_label": {
+        "1": 87
+      },
+      "by_media_type": {
+        "synthetic": 87
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [
+        "2026W18"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_gas_recent",
+          "phash_overlap_rows": 0,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        },
+        {
+          "left_split": "val_gas_recent",
+          "phash_overlap_rows": 0,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_gas_recent.parquet",
+      "output_sha256": "c19283b8c3fa6f038ad40943f4a141d3be79463e087006b8ac742928d497841d",
+      "rows": 87,
+      "status": "pass"
+    },
+    "val_gas_w18": {
+      "by_dataset_top": {
+        "gasstation-generated-images": 87
+      },
+      "by_generator_family_top": {
+        "": 3,
+        "DeepFloyd/IF": 1,
+        "Flux.2": 32,
+        "Gen4": 1,
+        "Lykon/dreamshaper-8-inpainting": 2,
+        "SG161222/RealVisXL_V4.0": 1,
+        "THUDM/CogView4-6B": 1,
+        "black-forest-labs/FLUX.1-dev": 1,
+        "cagliostrolab/animagine-xl-3.1": 1,
+        "deepseek-ai/Janus-Pro-7B": 1,
+        "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 2,
+        "lodestones/Chroma1-HD": 1,
+        "runwayml/stable-diffusion-v1-5-midjourney-v6": 1,
+        "unknown": 39
+      },
+      "by_label": {
+        "1": 87
+      },
+      "by_media_type": {
+        "synthetic": 87
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [
+        "2026W18"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_gas_w18",
+          "phash_overlap_rows": 0,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        },
+        {
+          "left_split": "val_gas_w18",
+          "phash_overlap_rows": 0,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_gas_w18.parquet",
+      "output_sha256": "c19283b8c3fa6f038ad40943f4a141d3be79463e087006b8ac742928d497841d",
+      "rows": 87,
+      "status": "pass"
+    },
+    "val_genimage_mj": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 4,
+      "status": "skip"
+    },
+    "val_idnet": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 7,
+      "status": "skip"
+    },
+    "val_low_quality": {
+      "by_dataset_top": {
+        "60k-car": 13,
+        "Mandrillus-Face": 194,
+        "SoloFace": 193,
+        "animal-10": 1,
+        "animal-90": 5,
+        "birds-525-species": 11,
+        "caltech-101": 2,
+        "caltech-256": 3,
+        "face-swap": 19,
+        "fairface": 10,
+        "fakeclue-fake-ffpp": 2,
+        "fakeclue-real-ffpp": 8,
+        "ffhq-256": 14,
+        "foodseg103": 3,
+        "fruits-vegetables": 11,
+        "gasstation-generated-images": 10,
+        "lfw": 12,
+        "ms-coco-unique": 15,
+        "open-image-v7": 17,
+        "pubmedvision": 1,
+        "sea-animals-image": 3
+      },
+      "by_generator_family_top": {
+        "DeepFloyd/IF": 10,
+        "face-swap": 19,
+        "fakeclue-fake-ffpp": 2,
+        "unknown": 516
+      },
+      "by_label": {
+        "0": 516,
+        "1": 31
+      },
+      "by_media_type": {
+        "real": 516,
+        "semisynthetic": 19,
+        "synthetic": 12
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [
+        "2026W15",
+        "2026W16",
+        "2026W17",
+        "2026W18"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_low_quality",
+          "phash_overlap_rows": 47,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_low_quality",
+          "phash_overlap_rows": 3,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_low_quality.parquet",
+      "output_sha256": "51ed57c8e3f952bc79351059d0a351b2a8b93cfa09ac5bc1fae39d04c6c7d5f1",
+      "rows": 547,
+      "status": "fail"
+    },
+    "val_nano_banana": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 1,
+      "status": "skip"
+    },
+    "val_openfake": {
+      "reason": "fewer than min_slice_rows=20",
+      "rows": 0,
+      "status": "skip"
+    },
+    "val_semisynthetic": {
+      "by_dataset_top": {
+        "face-swap": 19,
+        "receipts-i2i": 3
+      },
+      "by_generator_family_top": {
+        "face-swap": 19,
+        "receipts-i2i": 3
+      },
+      "by_label": {
+        "1": 22
+      },
+      "by_media_type": {
+        "semisynthetic": 22
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_semisynthetic",
+          "phash_overlap_rows": 0,
+          "right_split": "train",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        },
+        {
+          "left_split": "val_semisynthetic",
+          "phash_overlap_rows": 0,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "pass"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_semisynthetic.parquet",
+      "output_sha256": "46c7efb22af7a8933f3147805ba8143d5602641e20b79f91a8547c96efe5ef2a",
+      "rows": 22,
+      "status": "pass"
+    },
+    "val_static": {
+      "by_dataset_top": {
+        "47-plant-species": 10,
+        "60k-car": 160,
+        "Aslan-mingye-OCR-Quality": 64,
+        "FDDB_Dataset": 186,
+        "FaceDisguiseDatabase-image": 189,
+        "MMMG": 7,
+        "Mandrillus-Face": 194,
+        "Midjourneyv5-5K": 15,
+        "OpenScene": 6,
+        "Shooter-real": 64,
+        "SoloFace": 193,
+        "Synthetic-Dog-Images": 43,
+        "Synthetic-Images-Fire-Scenario": 10,
+        "afhq": 11,
+        "animal-10": 11,
+        "animal-90": 9,
+        "bananamark-dataset": 6,
+        "birds-525-species": 11,
+        "caltech-101": 7,
+        "caltech-256": 8,
+        "celeb-a-hq": 17,
+        "cosyn-400k": 10,
+        "cub-200-2011": 12,
+        "dtd-textures": 6,
+        "eidon-image": 8,
+        "face-swap": 19,
+        "fairface": 10,
+        "fakeclue-real-ffpp": 8,
+        "fakeclue-real-genimage": 10,
+        "fakeclue-real-satellite": 10,
+        "fashionpedia": 11,
+        "ffhq-256": 14,
+        "flickr30k": 96,
+        "food101": 7,
+        "foodseg103": 10,
+        "fruits-vegetables": 11,
+        "gasstation-generated-images": 1343,
+        "idnet-2025": 7,
+        "idoc-mugshots": 9,
+        "large-receipt-image-dataset-SRD": 19,
+        "lfw": 12,
+        "megalith-10m": 10,
+        "ms-coco-unique": 15,
+        "open-image-v7": 17,
+        "oxford-flower-102": 10,
+        "pubmedvision": 7,
+        "retrievatar": 8,
+        "sea-animals-image": 10,
+        "synthetic-dataset": 12,
+        "wikiart": 9
+      },
+      "by_generator_family_top": {
+        "": 13,
+        "Dalle-3-1M": 1,
+        "DeepFloyd/IF": 10,
+        "Flux.2": 825,
+        "Gen4": 4,
+        "Lykon/dreamshaper-8-inpainting": 14,
+        "Midjourneyv5-5K": 15,
+        "SFHQ-part1": 3,
+        "SFHQ-part2": 2,
+        "SFHQ-part3": 4,
+        "SFHQ-part4": 2,
+        "SG161222/RealVisXL_V4.0": 12,
+        "Synthetic-Dog-Images": 43,
+        "Synthetic-Images-Fire-Scenario": 10,
+        "THUDM/CogView4-6B": 10,
+        "aura-imagegen": 2,
+        "bananamark-dataset": 6,
+        "black-forest-labs/FLUX.1-dev": 10,
+        "cagliostrolab/animagine-xl-3.1": 11,
+        "deepseek-ai/Janus-Pro-7B": 12,
+        "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": 9,
+        "face-swap": 19,
+        "fakeclue-fake-doc": 2,
+        "fakeclue-fake-ffpp": 2,
+        "fakeclue-fake-satellite": 2,
+        "genimage-midjourney": 4,
+        "ideogram-27k": 3,
+        "idnet-2025": 7,
+        "imagine-grok": 2,
+        "journeydb": 5,
+        "klingai-images": 2,
+        "lodestones/Chroma1-HD": 7,
+        "nano-banana-150k": 1,
+        "pica-100k": 4,
+        "prompthero/openjourney-v4": 5,
+        "receipts-i2i": 3,
+        "runwayml/stable-diffusion-v1-5-midjourney-v6": 9,
+        "stabilityai/stable-diffusion-xl-base-1.0": 9,
+        "synthetic-dataset": 12,
+        "text-to-image-2m": 1,
+        "unknown": 1883
+      },
+      "by_label": {
+        "0": 1500,
+        "1": 1500
+      },
+      "by_media_type": {
+        "real": 1500,
+        "semisynthetic": 22,
+        "synthetic": 1478
+      },
+      "distortion_note": null,
+      "distortion_policy": null,
+      "gasstation_weeks": [
+        "2026W15",
+        "2026W16",
+        "2026W17",
+        "2026W18"
+      ],
+      "leakage_against_train_and_calibration": [
+        {
+          "left_split": "val_static",
+          "phash_overlap_rows": 310,
+          "right_split": "train",
+          "sha256_overlap_rows": 1,
+          "status": "fail"
+        },
+        {
+          "left_split": "val_static",
+          "phash_overlap_rows": 26,
+          "right_split": "calibration",
+          "sha256_overlap_rows": 0,
+          "status": "fail"
+        }
+      ],
+      "output": "sn34_discriminator/artifacts/manifests/b2_validation_slices/b29/val_static.parquet",
+      "output_sha256": "dd4147fc546ae44e70df78e4c2be4efaaff721e021547791fe88106097c65068",
+      "rows": 3000,
+      "status": "fail"
+    }
+  },
+  "split_manifest": "sn34_discriminator/artifacts/manifests/block_b29_candidate_splits.parquet",
+  "split_manifest_sha256": "f426b0ed8bc0aaf550bdf52dde7d3c85a449f7db8268a659cda2d5cc77318616",
+  "status": "fail"
+}

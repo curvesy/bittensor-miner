@@ -1,0 +1,27 @@
+{
+  "by_domain": {
+    "animals": 4700,
+    "art": 100,
+    "documents": 1348,
+    "faces": 7987,
+    "food": 300,
+    "general": 95936,
+    "medical": 100,
+    "receipts": 398,
+    "satellite": 200,
+    "scenes": 800
+  },
+  "by_generator_family_type": {
+    "autoregressive": 522,
+    "diffusion_dit": 785,
+    "diffusion_mixed": 87752,
+    "diffusion_unet": 5285,
+    "face_swap_classical": 1088,
+    "flow_matching": 190,
+    "gan": 400,
+    "na": 15647,
+    "unknown": 200
+  },
+  "input_rows": 111869,
+  "status": "pass"
+}

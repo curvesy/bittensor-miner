@@ -1,0 +1,11 @@
+{
+  "drop_exact_duplicates": true,
+  "drop_phash_duplicates": false,
+  "exact_duplicate_rows": 16342,
+  "missing_phash": 1,
+  "output": "sn34_discriminator/artifacts/manifests/block_b29_strict_deduped.parquet",
+  "output_rows": 111004,
+  "phash_duplicate_rows": 18256,
+  "rows": 119424,
+  "status": "pass"
+}
