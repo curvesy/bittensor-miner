@@ -385,7 +385,7 @@ Then test SWA or EMA.
 Every stage records its report under `artifacts/reports/`.
 Every locked candidate records manifest sha256, code hash, locked resolution, head mode, tuning mode, and calibrator mode.
 LayerNorm-only tuning plus DCPT L2 won on `DINOv3-L + 288/squish + mil_topk + forensic gamma=2.0 + hard_bucket + augmentation=off`.
-Multi-slice, held-out-family, document replay, and C.2.11 calibration diagnostics are done for the current candidate. Current next architecture step is package export and train-package parity, not more architecture search.
+Multi-slice, held-out-family, document replay, C.2.11 calibration diagnostics, Block D package export, offline preflight, ZIP, and train-package parity are done for the current candidate. Current next execution step is Block E GASBench debug, not more architecture search.
 
 Failure-directed research rule:
 Do not add FGTS, PE/MetaCLIP2, LoRA, high resolution, or multiview until the current DCPT L2 LayerNorm winner has package and GASBench evidence. DCPT is already part of the current winner.

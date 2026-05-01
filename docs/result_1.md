@@ -1532,3 +1532,130 @@ Decision:
 - Block D first pass is complete.
 - The package is safe enough to move to Block E debug.
 - Do not rent GPU yet. Run GASBench debug/small/GAS-Station first.
+
+## 36. Block E.1/E.2 GASBench First Pass
+
+Date: 2026-04-30
+
+Package tested:
+
+```text
+sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288/
+```
+
+ZIP artifact:
+
+```text
+sn34_discriminator/artifacts/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288.zip
+```
+
+### E.1 Debug
+
+Command:
+
+```bash
+sn34_discriminator/scripts/run_gasbench_image.sh \
+  sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288 \
+  --debug
+```
+
+Report:
+
+```text
+sn34_discriminator/artifacts/benchmarks/image_20260430_211533/results.json
+sn34_discriminator/artifacts/benchmarks/image_20260430_211533/records.parquet
+```
+
+Result:
+
+| Metric | Value |
+|---|---:|
+| Completed | true |
+| Duration | 22.08s |
+| Samples | 500 |
+| Dataset | gasstation-generated-images |
+| Accuracy | 68.80% |
+| Brier | 0.2513 |
+| SN34 | 0.0000 |
+| Avg inference | 16.3ms |
+| P95 inference | 37.7ms |
+
+Interpretation:
+
+- Package loading, bf16 GPU inference, raw logits, uint8 input path, and runtime all passed.
+- Debug mode sampled only synthetic GAS-Station images, so the `SN34=0` value is not a balanced benchmark score.
+- The `68.8%` synthetic recall and Brier worse than random are a real warning for fresh GAS W18.
+
+### E.2 Small
+
+Initial `--small` without `--skip-missing` stalled on missing/cache-heavy OpenFake download and produced no completed `results.json`.
+
+Completed command:
+
+```bash
+sn34_discriminator/scripts/run_gasbench_image.sh \
+  sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_dcpt_288 \
+  --small \
+  --skip-missing
+```
+
+Report:
+
+```text
+sn34_discriminator/artifacts/benchmarks/image_20260430_213008/results.json
+sn34_discriminator/artifacts/benchmarks/image_20260430_213008/records.parquet
+```
+
+Result:
+
+| Metric | Value |
+|---|---:|
+| Completed | true |
+| Duration | 167.76s |
+| Samples | 7,703 |
+| Accuracy | 91.04% |
+| MCC | 0.8209 |
+| Brier | 0.0691 |
+| SN34 | 0.7064 |
+| Avg inference | 17.4ms |
+| P95 inference | 20.5ms |
+
+Media results:
+
+| Media type | Accuracy |
+|---|---:|
+| real | 96.72% |
+| synthetic | 83.59% |
+| semisynthetic | 88.00% |
+
+Worst domains by accuracy/Brier:
+
+| Dataset | Accuracy | Main error |
+|---|---:|---|
+| fakeclue-fake-ffpp | 35% | fake as real |
+| fakeclue-fake-doc | 36% | fake as real |
+| genimage-midjourney | 64% | fake as real |
+| nano-banana-150k | 64% | fake as real |
+| gasstation-generated-images | 68.8% | fake as real |
+| celeb-a-hq | 69% | real as fake |
+| pica-100k | 78% | fake as real |
+| bananamark-dataset | 76% | fake as real |
+
+Diagnostic calibration on the E.2 records only:
+
+| Diagnostic | SN34 | Brier | Accuracy |
+|---|---:|---:|---:|
+| current package | 0.7064 | 0.0691 | 91.04% |
+| refit T+bias on same records | 0.7287 | 0.0633 | 91.56% |
+| scalar synthetic-up shift | 0.7272 | 0.0639 | 91.67% |
+
+This diagnostic proves the E.2 weakness is not just the embedded calibrator. Calibration helps slightly, but the dominant issue is missing/fresh-domain coverage: FakeClue fake-doc/FFPP, GenImage-Midjourney, Nano-Banana, and GAS W18.
+
+Decision:
+
+- E.1 debug package gate passed.
+- E.2 small runtime/package gate passed.
+- E.2 SN34 threshold `>=0.55` passed.
+- E.2 Brier gate failed: `0.0691` is far above local Brier `0.0257` and above the local+0.02 guardrail.
+- Do not run GASBench full on this package as a push candidate.
+- Next best work is B.2.9 rental-grade data widening and then F.1 logit-shift calibration/recalibration, with special focus on fresh GAS, FakeClue fake-doc, FakeClue fake-FFPP, GenImage-Midjourney, Nano-Banana, Pica, and document/receipt domains.

@@ -75,8 +75,26 @@ def _low_quality(df: pd.DataFrame, max_pixels: int = 256 * 256) -> pd.Series:
     return pixels.between(1, max_pixels)
 
 
+def _dataset_match(df: pd.DataFrame, substring: str) -> pd.Series:
+    col = df["dataset"].fillna("").astype(str).str.lower() if "dataset" in df.columns else pd.Series("", index=df.index)
+    return col.str.contains(substring.lower(), regex=False)
+
+
+def _domain_match(df: pd.DataFrame, domain: str) -> pd.Series:
+    if "domain" in df.columns:
+        return df["domain"].fillna("").astype(str).str.lower().eq(domain.lower())
+    return _false_mask(df)
+
+
+def _gas_specific_week(df: pd.DataFrame, week: str) -> pd.Series:
+    if "gasstation_week" not in df.columns:
+        return _false_mask(df)
+    return df["gasstation_week"].fillna("").astype(str).eq(week)
+
+
 def _slice_defs() -> dict[str, Callable[[pd.DataFrame], pd.Series]]:
     return {
+        # ── Original slices ───────────────────────────────────────────────────
         "val_static": lambda df: _base_val(df),
         "val_gas_recent": lambda df: _base_val(df) & _gas_recent(df),
         "val_gas_old": lambda df: _base_val(df) & _gas_old(df),
@@ -85,6 +103,18 @@ def _slice_defs() -> dict[str, Callable[[pd.DataFrame], pd.Series]]:
         "val_faces": lambda df: _base_val(df) & _faces(df),
         "val_documents": lambda df: _base_val(df) & _documents(df),
         "val_low_quality": lambda df: _base_val(df) & _low_quality(df),
+        # ── B.2.9 domain slices (added for recovery from E.2 failures) ────────
+        "val_nano_banana": lambda df: _base_val(df) & _dataset_match(df, "nano-banana"),
+        "val_genimage_mj": lambda df: _base_val(df) & _dataset_match(df, "genimage-midjourney"),
+        "val_fakeclue_doc": lambda df: _base_val(df) & _dataset_match(df, "fakeclue-fake-doc"),
+        "val_fakeclue_ffpp": lambda df: _base_val(df) & _dataset_match(df, "fakeclue-fake-ffpp"),
+        "val_gas_w18": lambda df: _base_val(df) & _gas_specific_week(df, "2026W18"),
+        "val_celeb_a_hq": lambda df: _base_val(df) & _dataset_match(df, "celeb-a-hq"),
+        "val_openfake": lambda df: _base_val(df) & _dataset_match(df, "openfake"),
+        "val_idnet": lambda df: _base_val(df) & _dataset_match(df, "idnet"),
+        "val_domain_general": lambda df: _base_val(df) & _domain_match(df, "general"),
+        "val_domain_faces": lambda df: _base_val(df) & _domain_match(df, "faces"),
+        "val_domain_documents": lambda df: _base_val(df) & _domain_match(df, "documents"),
     }
 
 

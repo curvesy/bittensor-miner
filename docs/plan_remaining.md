@@ -200,8 +200,8 @@ Block C: Local research and training.
 - Status: started.
 - Done: DINOv3-B frozen probe, DINOv3-L frozen probe, calibration, failure buckets, forensic loss wiring, augmentation module/smoke, family-diverse hard-bucket sampler, patch-aware head modes, resolution/resize sweep, locked `288+squish` local eval path, and local head/sampler ablations.
 - Done now: C.2.5 GenD/LayerNorm-only A/B, C.2.9 multi-slice validation, C.2.10 held-out-family evaluation, C.2.2c DCPT L2, document replay rejection, and C.2.11 calibration diagnostics.
-- Remaining immediate: Block D export with folded/embedded calibrator, package preflight, and train-package parity.
-- Remaining after Block D: Block E GASBench debug/small/GAS-Station/full gates, then user-approved Block F if the package is safe.
+- Remaining immediate: none inside C.2 unless Block E exposes a failure.
+- Remaining after Block D: Block E GASBench debug/small/GAS-Station/full gates, then B.2.9/F.1 and user-approved Block F if the package is safe.
 
 Block D: Package real candidate.
 
@@ -211,8 +211,11 @@ Block D: Package real candidate.
 
 Block E: GASBench candidate benchmarks.
 
-- Status: not done for real DINO candidate.
-- Remaining: debug, small, gasstation-only, full if safe.
+- Status: first pass started for real DINO candidate.
+- Done: E.1 debug package/runtime pass on `image_20260430_211533`.
+- Done: E.2 small with `--skip-missing` completed on `image_20260430_213008`: accuracy `91.04%`, MCC `0.8209`, Brier `0.0691`, SN34 `0.7064`, p95 inference `20.5ms`.
+- Current E.2 decision: package/runtime and SN34 threshold passed, but Brier gate failed. Do not run full as a push candidate until B.2.9/F.1 fixes are tested.
+- Remaining: decide whether to run GAS-Station-only for diagnosis only; otherwise move to B.2.9 data widening and F.1 logit-shift calibration.
 
 Block F: Rented GPU serious training.
 
@@ -1211,6 +1214,16 @@ Multiview/TTA:
 - Do not auto-progress to testnet or mainnet.
 - User must approve any Block G/Testnet transition.
 
+### F Slot Strategy If Three Image Slots Are Confirmed
+
+Do not use all slots for the same model family.
+
+- Slot 1: champion/current safe package, initially the DINOv3-L package that passed Blocks D/E.
+- Slot 2: high-resolution lane, preferably DINOv3-H+ at `512` or the F.2 DINOv3-L LoRA winner.
+- Slot 3: heterogeneous or ceiling lane, preferably DINOv3-L + MetaCLIP2/PE logit fusion; optional DINOv3-7B@288 only if it passes the Block-F+ gates.
+- Keep rollback package ready before replacing any slot.
+- Do not infer competitors are using 7B from leaderboard rank alone; leaderboard scores do not reveal package architecture.
+
 Infrastructure tasks:
 
 - Add or finalize distributed/FSDP2 training with the 2026 `torch.distributed.fsdp.fully_shard` API for multi-GPU or large-backbone runs.
@@ -1373,10 +1386,10 @@ Block D:
 
 Block E:
 
-27. Run GASBench debug.
-28. Run GASBench small.
-29. Run GASBench GAS-Station-only.
-30. Run GASBench full only if 27-29 are clean.
+27. Done: run GASBench debug. Package/runtime passed; fresh GAS synthetic recall warning remains.
+28. Done first pass: run GASBench small with `--skip-missing`. SN34 `0.7064` passed threshold, but Brier `0.0691` failed the guardrail.
+29. Optional diagnostic only: run GASBench GAS-Station-only if more fresh-GAS detail is needed.
+30. Do not run GASBench full as a push candidate until B.2.9/F.1 improves the E.2 Brier/domain failures.
 
 Stop:
 
