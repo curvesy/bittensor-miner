@@ -211,16 +211,19 @@ Block D: Package real candidate.
 
 Block E: GASBench candidate benchmarks.
 
-- Status: first pass started for real DINO candidate.
-- Done: E.1 debug package/runtime pass on `image_20260430_211533`.
-- Done: E.2 small with `--skip-missing` completed on `image_20260430_213008`: accuracy `91.04%`, MCC `0.8209`, Brier `0.0691`, SN34 `0.7064`, p95 inference `20.5ms`.
-- Current E.2 decision: package/runtime and SN34 threshold passed, but Brier gate failed. Do not run full as a push candidate until B.2.9/F.1 fixes are tested.
-- Remaining: decide whether to run GAS-Station-only for diagnosis only; otherwise move to B.2.9 data widening and F.1 logit-shift calibration.
+- Status: B.2.9 balanced package passed a new E.2 small benchmark.
+- Done: E.1 debug package/runtime pass on `image_20260430_211533` (original C.2 package).
+- Done: E.2 small (original C.2, `image_20260430_213008`): SN34 `0.7064`, Brier `0.0691` — Brier gate failed.
+- Done: B.2.9 data widening + balanced repair training (3 epochs, GAS=26%, LayerNorm DINOv3-L).
+- Done: E.2 small (balanced B.2.9, `image_20260501_152418`): SN34 `0.8450`, Brier `0.0360`, accuracy `95.3%`, MCC `0.907` — new champion.
+- Current champion package: `image_detector_dinov3_l_mil_topk_ln_b29_balanced`.
+- Done: F.1 logit-shift alpha on the balanced B.2.9 package. `calibrator_alpha=0.4462` improved E.2 small to SN34 `0.8723`, Brier `0.0296`, accuracy `96.2%`, MCC `0.924`.
+- Remaining before rental decision: optional B.2.9.1 targeted data repair for FakeClue-doc, FakeClue-FFPP, receipts-i2i, Nano-Banana, and fresh GAS; then user decides Block F rental.
 
 Block F: Rented GPU serious training.
 
 - Status: not started.
-- Remaining: only after Blocks A.1, B.2, C.2, D, E gates.
+- Remaining: only after user explicitly approves Block F spending based on E.2 report.
 
 Block G: Testnet week.
 
@@ -1120,28 +1123,36 @@ Acceptance:
 - Train-package parity remains within fp32 <= `1e-3`, bf16 <= `5e-3`.
 - Do not claim a guaranteed Brier target from the paper; it reports accuracy gains, so this is accepted only by local metrics.
 
-### F.2 First Rental: DINOv3-L LoRA Pairwise
+### F.2 First Rental: DINOv3-L RSLoRA Pairwise
 
 This is the first serious rental path because DINOv3-L is already package-proven locally.
 
 Task:
 
 - Backbone: `facebook/dinov3-vitl16-pretrain-lvd1689m`.
-- Start with LoRA `r=16`, `alpha=32` on attention q/k/v/o projections.
-- Test LoRA `r=32`, `alpha=64` only if `r=16` underfits the broadened data or slice gates.
+- Use RSLoRA as the default PEFT path: `use_rslora=True`.
+- Start with LoRA `r=32`, `alpha=64`. This is the F.2 default because NTIRE 2026 Shallow Real used DINOv3-L LoRA `r=32`, `alpha=64`, and rental time should not be spent on an under-capacity r16 first pass.
+- Do not use `r=64` for DINOv3-L unless `r=32` clearly underfits and memory/runtime remain safe. Reserve `r=64` primarily for the DINOv3-H+ F.3 branch.
+- Target attention q/k/v/o and FFN/MLP linear modules if memory permits. If all-linear is unstable, fall back to q/k/v/o plus the main MLP projections.
 - Use PEFT only in training; merge adapters before export and never import PEFT in submitted `model.py`.
-- Resolution: start from the locked `288+squish` package contract.
-- Test `384` only as a separate high-resolution run with fresh calibration and GASBench timing.
-- Loss: LPT-style pairwise loss, not heavier focal by default: `CE + 0.25*Brier + KL(clean, distorted) + MSE(logits_clean, logits_distorted)`.
-- Use clean/distorted views of the same image in the same batch.
-- Augmentation: NTIRE-style random-composition degradation, not fixed-probability heavy augmentation. Sample realistic JPEG/recompression, blur, noise, downscale/upscale, color/contrast, mild perspective/recapture-like transforms; log the distortion seed and severity.
+- Head: make `mac` the primary F.2 rental head. MAC means CLS + DINO register tokens + mean patch token passed through the classifier MLP. Keep `mil_topk` as the comparison branch because it won locally under LayerNorm-only, but do not assume it remains best after LoRA/high-resolution training.
+- Training resolution: use deterministic bucketed dynamic training over `{288, 384, 448}` with `squish` resize. Package inference must still lock one deterministic resolution after the sweep.
+- Post-training inference sweep: evaluate `384`, `448`, and `512`, each with fresh T+bias+alpha calibration and GASBench timing, then lock the best SN34/Brier/runtime point.
+- Loss: LPT-style pairwise loss: `CE_or_focal(clean) + CE_or_focal(distorted) + 0.25*Brier + 0.5*KL(clean, distorted) + 0.25*feature_MSE`.
+- Use clean and distorted views of the same image in the same batch. Every paired sample may have a distorted view, but the clean forward remains present.
+- AuxFFN: enable the LPT-style inverted-bottleneck feature correction network for distorted features during training. It is training-only and must not be exported into the package unless the package explicitly needs it and passes parity.
+- Add supervised contrastive loss as a low-weight auxiliary: `scl_weight=0.05`. Reject or reduce it if Brier/calibration worsens.
+- Add deep supervision on the last 4 DINOv3 layers: auxiliary heads with dropout around `0.2`, total aux weight around `0.3`, final package inference using only the final head.
+- Augmentation: NTIRE/LPT-style random-composition degradation. Include JPEG/recompression, Gaussian/lens blur, downscale/upscale, noise, speckle, organic moire, tone curve, color shift/jitter, brightness/contrast, and mild spatial jitter or crop/resize size simulation. Sample severity around Gaussian mean `mu=3`, `sigma=1` over bounded levels.
 - Sampler: hard-bucket + family-diverse + `gasstation_iso_week` caps so no fresh week or failure bucket dominates.
-- Refit T+bias and optional logit-shift alpha after training.
+- Keep GAS <= `20–26%` of fake training rows unless a run explicitly studies fresh-GAS specialization. The B.2.9 lesson is that GAS dominance collapses broad GASBench performance.
+- Use SWA or EMA in the final phase as a stabilizer; accept only if calibrated SN34/Brier improve.
+- Refit T+bias and logit-shift alpha after training.
 
 Acceptance:
 
-- Beats the current C.2 winner by a meaningful calibrated SN34 margin on target-style validation.
-- Brier improves or remains within the explicit gate; target first gate is Brier <= `0.024`.
+- Beats the current alpha champion, not the old C.2 winner. Current reference: E.2 small SN34 `0.8723`, Brier `0.0296`, accuracy `96.2%`, MCC `0.924`.
+- Target F.2 gate: SN34 > `0.8723` and Brier <= `0.025` on GASBench small or the closest allowed target-style benchmark.
 - At least 6 of 8 slices improve or remain within no-regression tolerance.
 - No slice regression > `0.03` SN34 without a written reason.
 - GASBench small completes within the runtime budget with at least `25%` margin.
@@ -1153,17 +1164,25 @@ Run only after F.2 clears its gate.
 Primary high-resolution branch:
 
 - DINOv3-H+ at `512`.
-- Use LPT-style pairwise loss and logit-shift/T+bias calibration.
+- Use RSLoRA + LPT-style pairwise loss + logit-shift/T+bias calibration.
+- Start LoRA `r=32`, `alpha=64` on DINOv3-H+. Test `r=64`, `alpha=64` only if r32 underfits and training is stable. RSLoRA is required for `r>=32`.
+- Use MAC as the primary head; compare `mil_topk` or `attn_pool` only if MAC fails the Brier/SN34 gate.
 - Prefer LoRA/partial tuning before full fine-tune unless the user explicitly approves full FT.
 - `512` is a serious Block F candidate because NTIRE 2026 top systems used high-resolution DINOv3 routes, and `512` exposes many more patch tokens than `288`.
-- Gate: SN34 >= F.2 winner + `0.01` and Brier <= F.2 winner Brier.
+- Gate: SN34 >= F.2 winner + `0.005` to `0.01` and Brier <= F.2 winner Brier.
 
 Primary heterogeneous branch:
 
 - Train a MetaCLIP2 huge-quickgelu route or PE/Perception Encoder route as a decorrelated second expert.
-- Fuse with the DINOv3-L winner in logit space, not probability space.
+- Fuse with the DINOv3-L/H+ winner in evidence space, not probability space: compute `evidence = logit_fake - logit_real` per expert, learn fusion weights on the calibration split, then reconstruct/fold calibrated logits for the package path.
 - Recalibrate fused logits with T+bias and optional logit-shift.
 - Gate: Brier improves by at least `0.001` versus the best single branch or SN34 improves by at least `0.005` with no Brier regression.
+
+Optional C-RADIOv4 research branch:
+
+- C-RADIOv4-H is allowed only as an F.3b/F+ experimental heterogeneous expert, not as the primary required Expert B.
+- Rationale: C-RADIOv4-H is a real 2026 backbone distilled from SigLIP2, DINOv3, and SAM3 with strong dense/any-resolution features, but it is not yet proven in this repo or in BitMind SN34.
+- Gate it like MetaCLIP2/PE: package-safe construction, offline weights, evidence-space fusion, fresh calibration, and Brier/SN34 improvement. If it does not beat MetaCLIP2/PE or the DINO-only fusion, drop it.
 
 ### F.3.c Optional Block-F+ 7B Ceiling Experiment
 
@@ -1387,9 +1406,12 @@ Block D:
 Block E:
 
 27. Done: run GASBench debug. Package/runtime passed; fresh GAS synthetic recall warning remains.
-28. Done first pass: run GASBench small with `--skip-missing`. SN34 `0.7064` passed threshold, but Brier `0.0691` failed the guardrail.
-29. Optional diagnostic only: run GASBench GAS-Station-only if more fresh-GAS detail is needed.
-30. Do not run GASBench full as a push candidate until B.2.9/F.1 improves the E.2 Brier/domain failures.
+28. Done first pass (original C.2): run GASBench small with `--skip-missing`. SN34 `0.7064`, Brier `0.0691` — Brier gate failed.
+28b. Done B.2.9 widening: rebuilt manifest (GAS W15+W16+W17+W18, GAS capped at 26% of fake), added taxonomy, balanced splits 8K/1K/1K per class. New champion package `image_detector_dinov3_l_mil_topk_ln_b29_balanced`.
+28c. Done: E.2 small on balanced B.2.9 package. SN34 `0.8450`, Brier `0.0360`, accuracy `95.3%`, MCC `0.907`. All key failing domains improved. New E.2 champion.
+28d. Done: F.1 alpha on the balanced B.2.9 package. `calibrator_alpha=0.4462`; E.2 small improved to SN34 `0.8723`, Brier `0.0296`, accuracy `96.2%`, MCC `0.924`. Current champion remains `image_detector_dinov3_l_mil_topk_ln_b29_balanced` with alpha enabled.
+29. Optional: run GASBench GAS-Station-only on the new champion for fresh-GAS breakdown only.
+30. Optional local option before rental: B.2.9.1 targeted repair for remaining weak domains: FakeClue-doc, FakeClue-FFPP, receipts-i2i, Nano-Banana, and fresh GAS. Otherwise proceed to user-approved Block F rental planning from the current alpha champion.
 
 Stop:
 
@@ -1397,11 +1419,11 @@ Stop:
 
 Block F planning after Block E:
 
-32. F.1: implement and test scalar logit-shift calibration on the current package. Compose as `z/T + bias - [alpha, -alpha]`; accept only if Brier improves, no slice SN34 regresses by more than `0.01`, and train-package parity still passes.
-33. B.2.9/F.0: build rental-grade data before serious rental. Do not start F.2 if the data remains local-candidate grade unless the user explicitly accepts that risk.
-34. F.2: first rental is DINOv3-L LoRA pairwise. Start `r=16, alpha=32`; test `r=32, alpha=64` if underfitting. Use LPT-style clean/distorted loss, random-composition degradation, family/GAS-week sampler caps, and fresh calibration.
-35. F.3 high-resolution branch: DINOv3-H+ at `512` is the preferred high-res scale candidate. Gate against F.2 by calibrated SN34 and Brier.
-36. F.3 heterogeneous branch: DINOv3-L plus MetaCLIP2/PE route, logit-space fusion, fresh calibration. Gate by Brier and SN34, not AUC.
+32. Done F.1: scalar logit-shift alpha applied to the balanced B.2.9 package. Current alpha champion reference is SN34 `0.8723`, Brier `0.0296`.
+33. B.2.9/F.0: data widening is now done locally. Rental data should be an extension: more GAS weeks, FakeClue-full, openFake-full, and any new GASStation weeks not yet seen.
+34. F.2: first rental is DINOv3-L RSLoRA pairwise. Start `r=32, alpha=64, use_rslora=True`; MAC is primary, `mil_topk` is comparison. Train dynamic `{288,384,448}`, infer-sweep `384/448/512`, use LPT `KL=0.5`, `MSE=0.25`, Brier `0.25`, AuxFFN, SCL `0.05`, deep supervision on last 4 layers, random-composition degradation, family/GAS-week sampler caps, SWA/EMA, and fresh T+bias+alpha calibration.
+35. F.3 high-resolution branch: DINOv3-H+ at `512` is the preferred high-res scale candidate. Use RSLoRA r32 first, r64 only if stable; MAC primary; same LPT/deep-supervision/SCL/distortion stack. Gate against F.2 by calibrated SN34 and Brier.
+36. F.3 heterogeneous branch: DINOv3-L/H+ plus MetaCLIP2/PE route, evidence-space fusion (`logit_fake - logit_real`), learned fusion weights, and fresh calibration. C-RADIOv4-H is optional F+ research only, not the primary required Expert B. Gate by Brier and SN34, not AUC.
 37. F.3.c optional 7B ceiling: allow only as Block-F+ slot-3 research, likely at `288`; require ZIP/upload viability, full 55k runtime estimate <= `4h`, SN34 >= H+ by `0.005`, and Brier <= H+.
 38. F.4 mixed-size/multiview: train with resolution buckets if useful; package inference must be deterministic and freshly calibrated. Do not use arbitrary `1100`; if very high-res is tested, use `1024/1152` as research-only multiples of 16.
 

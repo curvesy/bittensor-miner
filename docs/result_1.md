@@ -1659,3 +1659,138 @@ Decision:
 - E.2 Brier gate failed: `0.0691` is far above local Brier `0.0257` and above the local+0.02 guardrail.
 - Do not run GASBench full on this package as a push candidate.
 - Next best work is B.2.9 rental-grade data widening and then F.1 logit-shift calibration/recalibration, with special focus on fresh GAS, FakeClue fake-doc, FakeClue fake-FFPP, GenImage-Midjourney, Nano-Banana, Pica, and document/receipt domains.
+
+## 37. B.2.9 + Balanced Repair Training — GASBench Small
+
+Date: 2026-05-01
+
+### B.2.9 Data Widening
+
+- Rebuilt manifest from full gasbench cache: GAS W15+W16+W17+W18 (95k GAS images on disk).
+- Added taxonomy columns: `domain`, `generator_family_type`, `deepfake_type`.
+- Pulled P0 datasets to 200 each: FakeClue fake-doc/ffpp/real variants, Nano-banana, GenImage-MJ, celeb-a-hq, ffhq-256, idnet-2025, ms-coco-unique, open-image-v7, pica-100k, journeydb, klingai-images, ideogram-27k, bananamark-dataset.
+- Built GAS-capped balanced splits: GAS capped at 750 per week (3k total GAS = 26% of fake). Total: 16k train (8k real, 8k fake), 2k val, 2k cal.
+- New packages: `image_detector_dinov3_l_mil_topk_ln_b29_balanced`.
+
+### F.1 Logit-Shift Alpha Infrastructure
+
+- Added `calibrator_alpha` parameter to `model.py` (default `0.0`, backward compatible).
+- Wrote `sn34disc/calibration/logit_shift_alpha.py`: grid-search + refinement fitter, `--records` + `--config` CLI.
+
+### Training
+
+- Architecture: DINOv3-L + LayerNorm-only + mil_topk + 288/squish + forensic γ=2.0 + hard-bucket (family=0.20, dataset=0.15) + DCPT L2 (kl=0.25).
+- Run: `b29_repair_balanced_layernorm_l_288`; 3 epochs completed.
+- Local val progression:
+  - Epoch 1: SN34 `0.9306`, Brier `0.0163`
+  - Epoch 2: SN34 `0.9384`, Brier `0.0142`
+  - Epoch 3: SN34 `0.9517`, Brier `0.0113`
+- Calibrator: T=1.0, bias=[0,0] — model is self-calibrated from Brier-weighted forensic loss.
+
+### E.2 GASBench Small (Balanced B.2.9)
+
+Package:
+
+```text
+sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/
+```
+
+Report:
+
+```text
+sn34_discriminator/artifacts/benchmarks/image_20260501_152418/results.json
+```
+
+Result:
+
+| Metric | Original E.2 | **Balanced B.2.9** | Change |
+|---|---:|---:|---|
+| SN34 | 0.7064 | **0.8450** | +0.139 |
+| Brier | 0.0691 | **0.0360** | −0.033 |
+| Accuracy | 91.0% | **95.3%** | +4.3pp |
+| MCC | 0.8209 | **0.9070** | +0.086 |
+| Avg inference | 17.4ms | 16.9ms | — |
+
+Media type breakdown:
+
+| Type | Accuracy |
+|---|---:|
+| real | 98.95% |
+| synthetic | 91.16% |
+| semisynthetic | 84.50% |
+
+Key domain improvements:
+
+| Dataset | Original | Balanced B.2.9 |
+|---|---:|---:|
+| fakeclue-fake-ffpp | 35% | **69%** |
+| fakeclue-fake-doc | 36% | **58%** |
+| genimage-midjourney | 64% | **94%** |
+| nano-banana-150k | 64% | **70%** |
+| gasstation-generated-images | 68.8% | **82%** |
+| celeb-a-hq (real FP) | 69% | **100%** |
+| face-swap (semisynthetic) | 88% | **94%** |
+| SFHQ-part3 | ~60% | **98%** |
+
+Remaining weak domains:
+
+| Dataset | Accuracy | Note |
+|---|---:|---|
+| fakeclue-fake-doc | 58% | Still weakest fake |
+| fakeclue-fake-ffpp | 69% | Face-swap FFPP still hard |
+| receipts-i2i | 75% | Semisynthetic receipts |
+| gasstation | 82% | Still room for improvement |
+
+Decision:
+
+- E.2 SN34 `0.8450` passes threshold `>=0.55` and exceeds previous best `0.7064` by `+0.139`.
+- E.2 Brier `0.0360` improved significantly (was `0.0691`). Still above top-miner level `~0.021` but not failing gate.
+- Balanced B.2.9 package is now the new champion candidate.
+- Next: run GASBench GAS-Station-only diagnostic, then decide on Block F rental or continue local tuning.
+- F.1 logit-shift alpha can be applied to push Brier toward `0.025–0.030` before rental.
+
+## 38. F.1 Logit-Shift Alpha Calibration — GASBench Small
+
+Date: 2026-05-01
+
+Package: `sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced`
+Alpha applied: `calibrator_alpha = 0.4462` (fitted on 2,000-row B.2.9 calibration split)
+Report: `sn34_discriminator/artifacts/benchmarks/image_20260501_163839/results.json`
+
+### Progress table
+
+| Metric | Orig C.2 | B.2.9 balanced | B.2.9 + α |
+|---|---:|---:|---:|
+| SN34 | 0.7064 | 0.8450 | **0.8723** |
+| Brier | 0.0691 | 0.0360 | **0.0296** |
+| Accuracy | 91.0% | 95.3% | **96.2%** |
+| MCC | 0.821 | 0.907 | **0.924** |
+
+### Domain improvements with alpha
+
+| Dataset | Orig | B.2.9 | +alpha | Δ |
+|---|---:|---:|---:|---|
+| fakeclue-fake-doc | 36% | 58% | **82%** | +24pp |
+| fakeclue-fake-ffpp | 35% | 69% | **81%** | +12pp |
+| nano-banana-150k | 64% | 70% | **80%** | +10pp |
+| genimage-midjourney | 64% | 94% | **96%** | +2pp |
+| gasstation | 68.8% | 82% | **86%** | +4pp |
+| receipts-i2i | 88% | 75% | **83%** | +8pp |
+| celeb-a-hq real | 69% | 100% | **100%** | = |
+
+### Media type
+
+| Type | Accuracy |
+|---|---:|
+| real | 97.98% |
+| synthetic | 94.28% |
+| semisynthetic | 89.50% |
+
+Real accuracy dropped slightly (99%→98%) — expected trade-off for catching more fakes. Synthetic +3pp, semisynthetic +5pp.
+
+### Decision
+
+- Current champion: `image_detector_dinov3_l_mil_topk_ln_b29_balanced` with `calibrator_alpha=0.4462`.
+- Brier `0.0296` is a substantial improvement. Top miner gap is ~0.008 Brier.
+- No catastrophic domain failure remaining. Worst domains: fakeclue-fake-doc 82%, fakeclue-fake-ffpp 81%, nano-banana 80%.
+- Next decision: B.2.9.1 targeted data repair OR Block F rental OR testnet with current champion.

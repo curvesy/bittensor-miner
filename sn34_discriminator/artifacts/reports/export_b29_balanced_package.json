@@ -1,0 +1,37 @@
+{
+  "backbone_safetensors": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/backbone.safetensors",
+  "config_json": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/config.json",
+  "locked_config": {
+    "calibrator_bias": [
+      0.0,
+      0.0
+    ],
+    "calibrator_mode": "embedded_forward",
+    "calibrator_temperature": 1.0,
+    "head_mode": "mil_topk",
+    "resize_strategy": "squish",
+    "resolution": 288,
+    "tuning_mode": "layernorm"
+  },
+  "model_config_yaml": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/model_config.yaml",
+  "model_name": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+  "model_py": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/model.py",
+  "output_dir": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced",
+  "package_size_bytes_unzipped": 1213012346,
+  "preprocessor_config_json": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/preprocessor_config.json",
+  "sha256": {
+    "backbone.safetensors": "dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179",
+    "config.json": "135ecd23e34a70b6fbed8b083fdecb319b7e3a54e3d849258bbe4ddcf1783bb5",
+    "model.py": "d74eb8a3e09e4d8f9d71892c905e325611f148f568ad6db41b0fcb69d5246f61",
+    "model_config.yaml": "912823ea098c61e07107aff2150356c5516615cd9b6b713b1f677598fdf35ee9",
+    "preprocessor_config.json": "960c41d1f3a7778b936365769a2d90550b318a6c0a53a0296957adacfe5e0dd7",
+    "trainable_params.safetensors": "7f9b457ade78042949de7b712c9e6546d60709bb2d54d822032f30f2d0e1e27a"
+  },
+  "snapshot_dir": "/home/sina/.cache/huggingface/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/ea8dc2863c51be0a264bab82070e3e8836b02d51",
+  "source_trainable_safetensors": "sn34_discriminator/runs/experiments/b29_repair_balanced_layernorm_l_288/trainable_params.safetensors",
+  "stage": "Block D export",
+  "status": "pass",
+  "train_report": "sn34_discriminator/runs/experiments/b29_repair_balanced_layernorm_l_288/train_report.json",
+  "train_report_sha256": "08a244b8bde021cbc3fd9da512257b7a6efec00ea5d56521a3ecb2d1b01837ec",
+  "trainable_safetensors": "sn34_discriminator/packages/image_detector_dinov3_l_mil_topk_ln_b29_balanced/trainable_params.safetensors"
+}

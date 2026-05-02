@@ -256,10 +256,11 @@ Only `candidate` and `submission` runs can feed push/no-push decisions.
 ## LoRA Design
 Use LoRA after frozen baseline.
 Train LoRA adapters and classification head.
-Start rank `16` or `32`.
-Start alpha `32` or `64`.
-Apply LoRA to attention projections first.
-Do not LoRA every layer until memory and runtime are measured.
+For local or cheap sanity checks, rank `16` is acceptable.
+For Block F paid DINOv3-L rental training, start RSLoRA at `r=32`, `alpha=64`, `use_rslora=True`.
+For DINOv3-H+ rental training, start RSLoRA at `r=32`, `alpha=64`; test `r=64`, `alpha=64` only after r32 is stable.
+Apply LoRA to attention and FFN/MLP linear modules if memory permits.
+Fall back to attention q/k/v/o plus main MLP projections if all-linear is unstable.
 Prefer merged LoRA weights for final package.
 If using PEFT in training, merge or export weights so the submitted package does not import PEFT.
 Verify merged package logits against training model logits.
@@ -412,31 +413,35 @@ Rental VRAM does not remove package inference, ZIP size, train-package parity, o
 DINOv3-H+, MetaCLIP2, dynamic resolution, deep supervision, SCL, and drop-path belong to Block F/F+ after DINOv3-L has a package-safe candidate.
 Do not promote a larger backbone until DINOv3-L has passed package preflight and GASBench gates or the user explicitly approves a research rental branch.
 LoRA is a Block F experiment, not the current V1 package default.
-Use ranks `{8, 16, 32}` with alpha `2r`; make `r=32, alpha=64` the main high-capacity LoRA rental branch, merge LoRA before export, and never import PEFT in submitted package code.
-High-resolution `384/448/512` and multiview/TTA are Block F/F+ branches that must pass runtime, calibration, and train-package parity before package use.
+Use RSLoRA for rental LoRA runs. F.2 starts DINOv3-L at `r=32`, `alpha=64`, `use_rslora=True`; `r=16` is no longer the default paid-rental pass. DINOv3-H+ starts at `r=32`, `alpha=64`, and only tests `r=64`, `alpha=64` if stable.
+Merge LoRA before export and never import PEFT in submitted package code.
+High-resolution `384/448/512`, dynamic training, and multiview/TTA are Block F/F+ branches that must pass runtime, calibration, and train-package parity before package use.
 Horizontal flip or crop/direct-resize multiview fuses logits before softmax, then calibrates the fused logits.
 Do not use probability averaging for model or view fusion.
+For expert fusion, prefer evidence-space fusion: compute `logit_fake - logit_real` per expert, learn weights on the calibration split, then recalibrate the fused evidence/logits.
 Prefer DINOv3-H+ at `512` as the primary high-resolution scale branch. It is the highest-EV large single-backbone candidate because it gives 1024 ViT/16 patch tokens, keeps package size practical, and aligns with NTIRE 2026 high-resolution DINOv3 evidence.
 Try a heterogeneous DINOv3-L plus MetaCLIP2/PE route as the primary SN34/Brier branch after F.2 because decorrelated logits can improve calibration and Brier when fused in logit space.
+C-RADIOv4-H is allowed as an optional F.3b/F+ research expert only. It is real and potentially useful for dense/any-resolution decorrelation, but it is not the primary required Expert B until it beats MetaCLIP2/PE or DINO-only fusion on Brier/SN34 and package safety.
 A 7B-class route is allowed only as a Block-F+ slot-3 ceiling experiment, likely at `288`, because package size, upload practicality, batched runtime, and validator VRAM risk can erase training-time gains.
 7B may replace H+ only if it beats H+ by at least `0.005` calibrated SN34, has Brier no worse than H+, proves ZIP/upload viability, and estimates a full 55k image benchmark <= `4h`.
 Do not use arbitrary `1100` resolution. If very-high-resolution research is attempted, use deterministic multiples of 16 such as `1024` or `1152`, and keep them research-only unless runtime, parity, and calibration pass.
 Mixed-size training is allowed in Block F with resolution buckets such as `288/384/448/512`; submitted package inference must lock one deterministic resolution or one deterministic multiview schedule and must be freshly calibrated.
+F.2 rental training uses MAC as the primary DINOv3 head. `mil_topk` remains a comparison branch because it won locally under LayerNorm-only, but Block F does not assume the local winner remains best after RSLoRA and dynamic-resolution training.
+F.2 rental training uses LPT-style clean/distorted pairs with KL `0.5`, feature MSE `0.25`, Brier `0.25`, AuxFFN feature correction, supervised contrastive auxiliary weight around `0.05`, deep supervision on the last 4 layers, and SWA/EMA as final stabilizers.
 Patch-level MIL supervision, SimLBR/LBR-style real-boundary regularization, and DOCL-style multi-layer feature consistency are Block F/F+ fixes for observed failures, not V1 defaults.
 
 ## Two-Expert Architecture
-Expert A is broad DINOv3 route.
-Expert A uses moderate resolution.
-Expert A trains on broad real and synthetic data.
-Expert A uses moderate augmentations.
-Expert B is robustness/high-resolution route.
-Expert B uses higher resolution or local crops.
-Expert B overweights semisynthetic and GAS-Station hard cases.
-Expert B uses stronger distortions.
+Expert A is the broad DINOv3 route.
+Expert A starts as DINOv3-L RSLoRA and can scale to DINOv3-H+ at `512`.
+Expert A uses MAC as the primary head and trains on broad real/synthetic/semisynthetic data with GAS caps.
+Expert A uses dynamic resolution and LPT-style clean/distorted training.
+Expert B is the decorrelated route: high-resolution DINOv3-H+, MetaCLIP2/PE, or optional C-RADIOv4-H research if it proves useful.
+Expert B overweights remaining hard cases such as document fakes, FFPP/face-swap, receipts-i2i, Nano-Banana, and fresh GAS.
+Expert B uses stronger distortions or different backbone priors.
 Both experts output `[B, 2]` logits.
-Fuse in logit space.
-Start fusion weights at `0.5/0.5`.
-Tune weights on validation.
+Fuse in evidence/logit space, not probability space.
+Start fusion weights at `0.5/0.5` only as initialization.
+Tune weights on calibration data.
 Calibrate after fusion.
 Benchmark runtime before push.
 Do not deploy two-expert model if one-expert model has not cleared all package gates.
