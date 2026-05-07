@@ -434,9 +434,9 @@ Rental GPU rule:
 
 1. First serious rental run stays DINOv3-L, because this is the model family already validated locally and package-size/runtime risk is known.
 2. H100/A6000/A100 lets us train faster or larger, but it does not remove BitMind/GASBench package inference constraints.
-3. DINOv3-H+ at `512`, MetaCLIP2/PE fusion, dynamic or mixed-size resolution, deep supervision, SCL, and LoRA-heavy branches are later Block F/F+ experiments after DINOv3-L clears D/E gates.
+3. DINOv3-H+ at `512`, DINOv3-7B, MetaCLIP2/SigLIP2/PE fusion, dynamic or mixed-size resolution, deep supervision, SCL, PPL, and LoRA-heavy branches are later Block F/F+ experiments after DINOv3-L clears D/E gates.
 4. Submitted packages must still emit raw `[B,2]` logits, include the locked preprocessing, and pass parity at the locked resolution.
-5. A 7B-class DINOv3 route is a Block-F+ ceiling experiment only, likely at `288`: trainable on very large GPUs, but ZIP/upload practicality, validator VRAM, and batched runtime can make it worse for BitMind than DINOv3-H+@512 or a calibrated heterogeneous ensemble.
+5. A 7B-class DINOv3 route is SN34-legal if the package loads offline, emits raw logits, passes parity, and finishes GASBench. Treat it as a serious measured rental lane after F.2 readiness, but ship it only if it beats H+@512 on SN34/Brier and passes runtime/ZIP gates.
 6. Do not use arbitrary `1100` resolution. If very-high-resolution research is attempted, use deterministic ViT/16-friendly multiples such as `1024` or `1152`.
 7. Mixed-size training is allowed in Block F with buckets such as `288/384/448/512`; package inference must lock one deterministic resolution or deterministic multiview schedule and then recalibrate.
 
@@ -485,29 +485,31 @@ Goal: improve beyond frozen DINO without breaking export, parity, runtime, or ca
 10. Add AuxFFN feature correction for distorted features during training; do not export it unless the package explicitly uses it and parity passes.
 11. Add supervised contrastive auxiliary loss with `scl_weight=0.05`; reduce or reject if Brier worsens.
 12. Add deep supervision on the last 4 DINOv3 layers with dropout around `0.2` and total aux weight around `0.3`; final package inference uses only the final head.
-13. Use random-composition realistic degradation for the distorted view: JPEG/recompression, blur, resize/downscale-upscale, noise, speckle, organic moire, tone curve, color shift/jitter, brightness/contrast, spatial jitter, and crop/resize size simulation.
-14. Sample distortion severity around Gaussian `mu=3`, `sigma=1` over bounded levels; keep the clean paired forward active.
-15. Use hard-bucket, family-diverse, and GAS-week-capped sampling; keep GAS around `20–26%` of fake rows unless running a specific fresh-GAS specialization.
-16. Use cosine schedule and warmup around 5 percent.
-17. Use bf16 autocast if stable.
-18. Use gradient checkpointing for large models.
-19. Use SWA or EMA in the final phase as a stabilizer, accepted only by calibrated SN34/Brier.
-20. Keep clean validation active to catch over-augmentation.
-21. Keep generator-holdout validation active to catch public overfit.
-22. Save restartable checkpoints.
-23. Merge LoRA with `merge_and_unload()` in training environment.
-24. Save merged/exported weights as Safetensors.
-25. Render package without importing PEFT.
-26. Run logit parity against training model.
-27. Reject if candidate does not beat the current alpha champion: SN34 `0.8723`, Brier `0.0296`.
-28. F.2 target gate: SN34 improves and Brier <= `0.025`.
-29. Reject if package runtime or size is unsafe.
-30. For high-resolution branches, sweep `384`, `448`, and `512` with per-resolution calibration and GASBench timing before choosing a package default.
-31. For multiview/TTA or expert-fusion branches, fuse evidence/logits before softmax, then recalibrate fused logits; never average probabilities.
-32. For larger backbones, test DINOv3-H+ at `512` before 7B-class routes.
-33. For DINOv3-H+, start RSLoRA `r=32`, `alpha=64`; test `r=64`, `alpha=64` only if stable.
-34. Keep PEFT out of submitted `model.py`; only merged Safetensors weights may enter the package.
-35. Optional Block-F+ 7B route must prove ZIP/upload viability, full 55k runtime estimate <= `4h`, SN34 at least `0.005` above H+, and Brier no worse than H+ before it can replace H+ in a slot.
+13. Add PPL-style training as a hard F.2 default: Random Patch Replacement (`rpr_prob=0.5`, `rpr_patch_grid=4x4` to `8x8`) plus patch-wise contrastive learning (`patch_contrastive_weight=0.1` to `0.2`). Training-only, no package inference cost. Reference: ICLR 2026, arXiv 2504.01396. Targets few-patch bias; required for patch-token heads (MAC, mil_topk) to generalize across unseen generators.
+14. Add low-weight pairwise AUC/ranking loss with `auc_weight=0.03` to `0.05`; reduce or reject if Brier/ECE worsens.
+15. Use random-composition realistic degradation for the distorted view: JPEG/recompression, blur, resize/downscale-upscale, noise, speckle, organic moire, tone curve, color shift/jitter, brightness/contrast, spatial jitter, grayscale, pixelation, overlay blend, and crop/resize size simulation.
+16. Sample distortion severity around Gaussian `mu=3`, `sigma=1` over bounded levels; keep the clean paired forward active.
+17. Use hard-bucket, family-diverse, and GAS-week-capped sampling; keep GAS around `20–26%` of fake rows unless running a specific fresh-GAS specialization.
+18. Use cosine schedule and warmup around 5 percent.
+19. Use bf16 autocast if stable.
+20. Use gradient checkpointing for large models.
+21. Run raw / EMA / BEMA / SWA checkpoint race in the final phase and select only by calibrated SN34/Brier.
+22. Keep clean validation active to catch over-augmentation.
+23. Keep generator-holdout validation active to catch public overfit.
+24. Save restartable checkpoints.
+25. Merge LoRA with `merge_and_unload()` in training environment.
+26. Save merged/exported weights as Safetensors.
+27. Render package without importing PEFT.
+28. Run logit parity against training model.
+29. Reject if candidate does not beat the current alpha champion: SN34 `0.8723`, Brier `0.0296`.
+30. F.2 target gate: SN34 improves and Brier <= `0.025`.
+31. Reject if package runtime or size is unsafe.
+32. For high-resolution branches, sweep `384`, `448`, and `512` with per-resolution calibration and GASBench timing before choosing a package default.
+33. For multiview/TTA or expert-fusion branches, fuse evidence/logits before softmax, then recalibrate fused logits; never average probabilities.
+34. After F.2 readiness and one DINOv3-L run, measure H+@512, DINOv3-7B, and MetaCLIP2/SigLIP2/PE fusion as separate rental lanes if compute is available.
+35. For DINOv3-H+, start RSLoRA `r=32`, `alpha=64`; test `r=64`, `alpha=64` only if stable.
+36. For DINOv3-7B, test `288` and `384` first; `512` only after timing smoke. Ship only if SN34 is at least `0.005` above H+, Brier is no worse, ZIP/upload is viable, and full 55k runtime has margin.
+37. Keep PEFT out of submitted `model.py`; only merged Safetensors weights may enter the package.
 
 PEFT merge:
 
@@ -686,31 +688,33 @@ Goal: add complexity only when failure analysis proves it is useful.
 
 1. Promote MAC before expensive ensembles in Block F rental.
 2. Keep `mil_topk` and token-ranking as comparison branches because they won locally, but do not make them the paid-rental default over MAC without evidence.
-3. Add high-resolution DINOv3-H+ at `512` only after DINOv3-L package/runtime is known.
-4. Build Expert A as broad DINOv3-L/H+ RSLoRA route.
-5. Build Expert B as high-resolution DINOv3-H+ route or heterogeneous MetaCLIP2/PE route.
-6. C-RADIOv4-H is optional F+ research only; do not make it the primary required Expert B unless it beats MetaCLIP2/PE or DINO-only fusion.
-7. Fuse evidence/logits late using `logit_fake - logit_real` per expert.
-8. Learn fusion weights on calibration data.
-9. Calibrate after fusion with T+bias and alpha.
-10. Add MetaCLIP2 if errors decorrelate from DINOv3 or if Brier needs ensemble variance reduction.
-11. Use `facebook/metaclip-2-worldwide-huge-quickgelu` as primary MetaCLIP2.
-12. Use `facebook/metaclip-2-worldwide-s16-384` only as fallback.
-13. Use `MetaClip2Model` or `MetaClip2VisionModel`.
-14. Do not use generic `CLIPModel` for MetaCLIP2.
-15. Add GLASS only if local crop failures dominate.
-16. Add locate-then-examine only if suspicious-region evidence helps.
-17. Add controlled TTA only after no-TTA small run has 25 percent runtime margin.
-18. Distill ensemble into ConvNeXt or smaller ViT if runtime/package size is too high.
-19. If three image slots are confirmed, use slot 1 as champion/current safe package.
-20. Use slot 2 as high-resolution H+ candidate or DINOv3-L RSLoRA winner.
-21. Use slot 3 as heterogeneous fusion candidate or optional 7B ceiling experiment with rollback ready.
-22. Start human image vertical only after general image operation is stable.
-23. Start video after image weekly loop is stable.
-24. Start audio after image and video no longer consume all bandwidth.
-25. Keep advanced branches out of champion slot until proven.
-26. Stop expansion if Brier, runtime, package size, or rollback safety worsens.
-27. Do not make `1024/1152`, mixed-size inference, multiview, C-RADIOv4-H, or 7B a default unless fresh calibration, parity, GASBench timing, and rollback all pass.
+3. Add high-resolution DINOv3-H+ at `512` after DINOv3-L package/runtime is known.
+4. Add DINOv3-7B as a serious measured rental lane when compute is available; do not ship it unless SN34/Brier/runtime beat H+.
+5. Build Expert A as broad DINOv3-L/H+/7B RSLoRA route.
+6. Build Expert B as heterogeneous MetaCLIP2/SigLIP2/PE route; high-resolution H+ can also be used as a second DINO route if fusion evidence supports it.
+7. C-RADIOv4-H is optional F+ research only; do not make it the primary required Expert B unless it beats MetaCLIP2/SigLIP2/PE or DINO-only fusion.
+8. Fuse evidence/logits late using `logit_fake - logit_real` per expert.
+9. Learn fusion weights on calibration data.
+10. Calibrate after fusion with T+bias and alpha.
+11. Add MetaCLIP2 if errors decorrelate from DINOv3 or if Brier needs ensemble variance reduction.
+12. Use `facebook/metaclip-2-worldwide-huge-quickgelu` as primary MetaCLIP2.
+13. Use `facebook/metaclip-2-worldwide-s16-384` only as fallback.
+14. Use `MetaClip2Model` or `MetaClip2VisionModel`.
+15. Do not use generic `CLIPModel` for MetaCLIP2.
+16. Add SigLIP2-giant as an A/B heterogeneous expert if MetaCLIP2 is weak or if compute allows parallel fusion candidates.
+17. Add GLASS only if local crop failures dominate.
+18. Add locate-then-examine only if suspicious-region evidence helps.
+19. Add controlled TTA only after no-TTA small run has 25 percent runtime margin.
+20. Distill ensemble into ConvNeXt or smaller ViT if runtime/package size is too high.
+21. If three image slots are confirmed, use slot 1 as champion/current safe package.
+22. Use slot 2 as high-resolution H+ or 7B measured candidate if it passes gates.
+23. Use slot 3 as heterogeneous fusion candidate with rollback ready.
+24. Start human image vertical only after general image operation is stable.
+25. Start video after image weekly loop is stable.
+26. Start audio after image and video no longer consume all bandwidth.
+27. Keep advanced branches out of champion slot until proven.
+28. Stop expansion if Brier, runtime, package size, or rollback safety worsens.
+29. Do not make `1024/1152`, mixed-size inference, multiview, C-RADIOv4-H, or 7B a default unless fresh calibration, parity, GASBench timing, and rollback all pass.
 
 Expansion gate:
 

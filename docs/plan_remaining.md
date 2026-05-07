@@ -119,6 +119,8 @@ These references guide the next local candidate path. They are not automatic tru
 - NTIRE 2026 Robust Deepfake Detection report: `arXiv:2604.24163`. Confirms degradation training, foundation-model scaling, DINOv3-family solutions, dynamic/high-resolution training ideas, deep supervision, and SCL/drop-path style auxiliaries in top methods. Treat these as Block F or late C.2 candidate ideas, not as automatic local defaults.
 - HEDGE: `arXiv:2604.03555`. Uses heterogeneous routes: staged DINOv3, higher-resolution branch, MetaCLIP2 branch, logit-space fusion, and gating. Keep the idea, but do not build an ensemble before a single package is stable.
 - LPT: `arXiv:2604.12307`. Uses LoRA-based pairwise training with clean/distorted views and CE+KL+MSE-style consistency. This is the preferred Block F training loss direction because it is robustness-oriented without deliberately sharpening logits like focal loss.
+- PPL / Panoptic Patch Learning: `arXiv:2504.01396`, ICLR 2026. Addresses few-patch bias in AIGI detectors with Random Patch Replacement and patch-wise contrastive learning. This is a Block F training-time addition because it directly matches our patch-token heads and adds no package inference cost.
+- BEMA: keep as a Block F checkpoint-selection candidate alongside raw, EMA, and SWA. It is not a package architecture change; select by calibrated SN34 and Brier.
 - Logit-shift calibration: `arXiv:2602.01973`. Fits a small scalar correction on target-style samples while keeping the detector frozen. The paper reports accuracy gains, not guaranteed Brier gains; treat it as high-EV and gate it locally by Brier, calibrated SN34, and slice regressions.
 - GenD: `arXiv:2508.06248`. LayerNorm-only adaptation with L2-normalized features is a cheap local branch. Caveat: its strongest setting relies on paired real/fake structure; BitMind data is mostly unpaired across generators, so treat it as an experiment, not a guaranteed lift.
 - Effort: `arXiv:2411.15633`, ICML 2025. Orthogonal/SVD subspace adaptation is real and promising, but more complex than GenD; defer until the simpler C.2 path has a package-worthy candidate.
@@ -129,9 +131,10 @@ Important framing rule:
 
 - NTIRE-style methods often optimize ROC AUC. BitMind SN34 is `sqrt(MCC_norm^1.2 * Brier_norm^1.8)`, so calibration can dominate. A method that improves AUC but worsens Brier or ECE can lose SN34 and must be rejected.
 - High resolution is allowed by GASBench package config, but it must pass batched inference, calibration, and package parity gates. A rented H100/B200 for training does not remove validator/package inference constraints.
-- Renting H100/A6000/A100 improves training throughput and VRAM, not the submitted package contract. The first rental GPU candidate remains DINOv3-L; DINOv3-H+, MetaCLIP2, two-expert fusion, dynamic resolution, deep supervision, and LoRA-heavy branches are later only after DINOv3-L clears D/E gates.
+- Renting H100/A6000/A100 improves training throughput and VRAM, not the submitted package contract. The first rental GPU candidate remains DINOv3-L; after F.2 code readiness and one DINOv3-L run, measure three aggressive Block F lanes if rental compute is available: DINOv3-H+@512, DINOv3-7B, and heterogeneous MetaCLIP2/SigLIP2 two-expert fusion.
 - DINOv3-H+ at `512` is the preferred high-resolution scale candidate for Block F because it keeps package size and benchmark runtime realistic while exposing many more patch tokens than `288`.
-- A DINOv3-7B route is allowed only as a Block-F+ slot-3 ceiling experiment, likely at `288`, after cheaper DINOv3-L/H+/heterogeneous branches are stable. It is not excluded, but it must beat H+ by measured SN34/Brier and pass ZIP/runtime gates.
+- A DINOv3-7B route is allowed by the SN34 package contract if it loads offline, emits raw logits, passes parity, and finishes GASBench. Treat it as a serious measured rental branch, not a debate item. It can replace H+ only if it beats H+ by measured SN34/Brier and passes ZIP/runtime gates.
+- Heterogeneous two-expert fusion remains a primary SN34/Brier branch, not a fallback. Use the best DINO route plus MetaCLIP2 or SigLIP2, fuse evidence (`logit_fake - logit_real`) with learned calibration weights, and recalibrate the fused logits.
 - Do not make `1100` or arbitrary non-multiple-of-16 resolutions package defaults. If very high resolution is tested, use deterministic multiples of 16 such as `1024` or `1152`, and keep them research-only unless runtime, calibration, and package parity pass.
 - Current public BitMind leaderboard pressure is around `90%+` aggregate score with Brier near `0.021` on recent visible submissions. Treat this as motivation for Block F, not as a directly comparable local SN34 target because validator data is private and evolving.
 
@@ -1140,13 +1143,15 @@ Task:
 - Post-training inference sweep: evaluate `384`, `448`, and `512`, each with fresh T+bias+alpha calibration and GASBench timing, then lock the best SN34/Brier/runtime point.
 - Loss: LPT-style pairwise loss: `CE_or_focal(clean) + CE_or_focal(distorted) + 0.25*Brier + 0.5*KL(clean, distorted) + 0.25*feature_MSE`.
 - Use clean and distorted views of the same image in the same batch. Every paired sample may have a distorted view, but the clean forward remains present.
+- Add PPL-style patch training as a hard F.2 default: Random Patch Replacement (RPR) plus patch-wise contrastive learning. RPR randomly substitutes synthetic patches with real counterparts during training, forcing the model to learn artifacts in every region; patch-wise contrastive enforces consistent classification across all patches. Start with `rpr_prob=0.5`, `rpr_patch_grid=4x4` to `8x8`, `patch_contrastive_weight=0.1` to `0.2`. Training-only, no package inference cost. Reference: ICLR 2026, arXiv 2504.01396. This directly targets few-patch bias, which is the dominant failure mode for patch-token heads (mil_topk, MAC) on unseen generators.
+- Add pairwise AUC/ranking loss only as a low-weight auxiliary: start `auc_weight=0.03` to `0.05`. Reject or reduce it if Brier/ECE worsens, because SN34 is calibration-heavy.
 - AuxFFN: enable the LPT-style inverted-bottleneck feature correction network for distorted features during training. It is training-only and must not be exported into the package unless the package explicitly needs it and passes parity.
 - Add supervised contrastive loss as a low-weight auxiliary: `scl_weight=0.05`. Reject or reduce it if Brier/calibration worsens.
 - Add deep supervision on the last 4 DINOv3 layers: auxiliary heads with dropout around `0.2`, total aux weight around `0.3`, final package inference using only the final head.
 - Augmentation: NTIRE/LPT-style random-composition degradation. Include JPEG/recompression, Gaussian/lens blur, downscale/upscale, noise, speckle, organic moire, tone curve, color shift/jitter, brightness/contrast, and mild spatial jitter or crop/resize size simulation. Sample severity around Gaussian mean `mu=3`, `sigma=1` over bounded levels.
 - Sampler: hard-bucket + family-diverse + `gasstation_iso_week` caps so no fresh week or failure bucket dominates.
 - Keep GAS <= `20–26%` of fake training rows unless a run explicitly studies fresh-GAS specialization. The B.2.9 lesson is that GAS dominance collapses broad GASBench performance.
-- Use SWA or EMA in the final phase as a stabilizer; accept only if calibrated SN34/Brier improve.
+- Run a checkpoint race across raw best, EMA, BEMA, and SWA/averaged-final checkpoints. Select only by calibrated SN34 and Brier after package-style evaluation.
 - Refit T+bias and logit-shift alpha after training.
 
 Acceptance:
@@ -1157,23 +1162,33 @@ Acceptance:
 - No slice regression > `0.03` SN34 without a written reason.
 - GASBench small completes within the runtime budget with at least `25%` margin.
 
-### F.3 Second Rental: High-Resolution H+ Or Heterogeneous Fusion
+### F.3 Parallel Rental Lanes: H+, 7B, And Heterogeneous Fusion
 
-Run only after F.2 clears its gate.
+Run only after F.2 code readiness is complete and at least one DINOv3-L RSLoRA F.2 run has established a package-safe baseline. If rental compute is available, run H+@512, 7B, and heterogeneous fusion as parallel lanes rather than waiting weeks between them. The winner is chosen by GASBench-style SN34, Brier, runtime, ZIP/upload viability, and train-package parity.
 
-Primary high-resolution branch:
+Lane F.3A: high-resolution DINOv3-H+:
 
 - DINOv3-H+ at `512`.
 - Use RSLoRA + LPT-style pairwise loss + logit-shift/T+bias calibration.
 - Start LoRA `r=32`, `alpha=64` on DINOv3-H+. Test `r=64`, `alpha=64` only if r32 underfits and training is stable. RSLoRA is required for `r>=32`.
+- Use the same Block F stack as F.2: MAC primary, LPT, PPL, AuxFFN, SCL, deep supervision, drop path, PMM distortions, low-weight AUC loss, GAS-week caps, and raw/EMA/BEMA/SWA checkpoint race.
 - Use MAC as the primary head; compare `mil_topk` or `attn_pool` only if MAC fails the Brier/SN34 gate.
 - Prefer LoRA/partial tuning before full fine-tune unless the user explicitly approves full FT.
 - `512` is a serious Block F candidate because NTIRE 2026 top systems used high-resolution DINOv3 routes, and `512` exposes many more patch tokens than `288`.
 - Gate: SN34 >= F.2 winner + `0.005` to `0.01` and Brier <= F.2 winner Brier.
 
-Primary heterogeneous branch:
+Lane F.3B: DINOv3-7B measured branch:
 
-- Train a MetaCLIP2 huge-quickgelu route or PE/Perception Encoder route as a decorrelated second expert.
+- DINOv3-7B is allowed by the SN34 package contract if it loads offline, emits deterministic raw logits, passes parity, and finishes GASBench. Treat it as a serious measured branch when rental compute is available, not as a myth or automatic winner.
+- Test `288` and `384` first. Try `512` only if a rental timing smoke proves package runtime, VRAM, and full 55k wall-time margin.
+- Use internal sub-batching if needed, but measure the true throughput penalty. Do not assume training GPU VRAM removes evaluator runtime constraints.
+- Track ZIP size, R2/upload practicality, import time, batch-32 latency, and full 55k wall-time estimate.
+- Ship 7B only if SN34 >= H+@512 by at least `0.005`, Brier <= H+ Brier, and package/runtime gates pass. If it only improves AUC or accuracy while Brier/runtime worsens, do not ship it.
+
+Lane F.3C: heterogeneous two-expert fusion:
+
+- Train a MetaCLIP2 huge-quickgelu route, SigLIP2-giant route, or PE/Perception Encoder route as a decorrelated second expert.
+- MetaCLIP2 has stronger NTIRE-style fusion precedent; SigLIP2 is a credible A/B because it may decorrelate from DINOv3 and MetaCLIP2 on natural-image and deepfake cues.
 - Fuse with the DINOv3-L/H+ winner in evidence space, not probability space: compute `evidence = logit_fake - logit_real` per expert, learn fusion weights on the calibration split, then reconstruct/fold calibrated logits for the package path.
 - Recalibrate fused logits with T+bias and optional logit-shift.
 - Gate: Brier improves by at least `0.001` versus the best single branch or SN34 improves by at least `0.005` with no Brier regression.
@@ -1183,25 +1198,6 @@ Optional C-RADIOv4 research branch:
 - C-RADIOv4-H is allowed only as an F.3b/F+ experimental heterogeneous expert, not as the primary required Expert B.
 - Rationale: C-RADIOv4-H is a real 2026 backbone distilled from SigLIP2, DINOv3, and SAM3 with strong dense/any-resolution features, but it is not yet proven in this repo or in BitMind SN34.
 - Gate it like MetaCLIP2/PE: package-safe construction, offline weights, evidence-space fusion, fresh calibration, and Brier/SN34 improvement. If it does not beat MetaCLIP2/PE or the DINO-only fusion, drop it.
-
-### F.3.c Optional Block-F+ 7B Ceiling Experiment
-
-7B is allowed, but only as a measured slot-3 ceiling experiment after cheaper candidates are stable.
-
-Task:
-
-- Candidate: DINOv3-7B at `224` or `288`; `384` only if a rental timing smoke proves full 55k benchmark wall time <= `4h`.
-- Do not try `448/512` 7B as a submitted package unless runtime and VRAM are proven with large margin.
-- Use internal sub-batching if needed, but remember sub-batching reduces throughput.
-- Track ZIP size, R2/upload practicality, import time, batch-32 latency, and full 55k wall-time estimate.
-
-Acceptance:
-
-- ZIP is accepted by the local and official upload path, or the experiment is marked research-only.
-- Full 55k image runtime estimate on a single A100 80GB-class evaluator is <= `4h`, leaving margin under the 5h cap.
-- SN34 >= DINOv3-H+@512 by at least `0.005`.
-- Brier <= DINOv3-H+@512 Brier.
-- If any gate fails, drop 7B from push strategy and keep it as research evidence only.
 
 ### F.4 Mixed-Size And Multiview/TTA Experiments
 
@@ -1237,9 +1233,9 @@ Multiview/TTA:
 
 Do not use all slots for the same model family.
 
-- Slot 1: champion/current safe package, initially the DINOv3-L package that passed Blocks D/E.
-- Slot 2: high-resolution lane, preferably DINOv3-H+ at `512` or the F.2 DINOv3-L LoRA winner.
-- Slot 3: heterogeneous or ceiling lane, preferably DINOv3-L + MetaCLIP2/PE logit fusion; optional DINOv3-7B@288 only if it passes the Block-F+ gates.
+- Slot 1: champion/current safe package, initially the DINOv3-L package that passed Blocks D/E; replace with the F.2 DINOv3-L RSLoRA winner once it clears D/E.
+- Slot 2: high-resolution single-model lane, preferably DINOv3-H+@`512` (F.3A) using the same Block F stack; DINOv3-7B@`288/384` (F.3B) is a co-equal measured candidate for this slot if rental compute and ZIP/runtime gates allow.
+- Slot 3: heterogeneous fusion lane, primary path is best DINO route plus MetaCLIP2 (huge-quickgelu) or SigLIP2-giant via evidence-space fusion (`logit_fake - logit_real`) with learned weights and fresh recalibration of the fused logits. This is a primary SN34/Brier branch, not a fallback, because decorrelated experts are the strongest Brier-side win.
 - Keep rollback package ready before replacing any slot.
 - Do not infer competitors are using 7B from leaderboard rank alone; leaderboard scores do not reveal package architecture.
 
@@ -1421,10 +1417,10 @@ Block F planning after Block E:
 
 32. Done F.1: scalar logit-shift alpha applied to the balanced B.2.9 package. Current alpha champion reference is SN34 `0.8723`, Brier `0.0296`.
 33. B.2.9/F.0: data widening is now done locally. Rental data should be an extension: more GAS weeks, FakeClue-full, openFake-full, and any new GASStation weeks not yet seen.
-34. F.2: first rental is DINOv3-L RSLoRA pairwise. Start `r=32, alpha=64, use_rslora=True`; MAC is primary, `mil_topk` is comparison. Train dynamic `{288,384,448}`, infer-sweep `384/448/512`, use LPT `KL=0.5`, `MSE=0.25`, Brier `0.25`, AuxFFN, SCL `0.05`, deep supervision on last 4 layers, random-composition degradation, family/GAS-week sampler caps, SWA/EMA, and fresh T+bias+alpha calibration.
-35. F.3 high-resolution branch: DINOv3-H+ at `512` is the preferred high-res scale candidate. Use RSLoRA r32 first, r64 only if stable; MAC primary; same LPT/deep-supervision/SCL/distortion stack. Gate against F.2 by calibrated SN34 and Brier.
-36. F.3 heterogeneous branch: DINOv3-L/H+ plus MetaCLIP2/PE route, evidence-space fusion (`logit_fake - logit_real`), learned fusion weights, and fresh calibration. C-RADIOv4-H is optional F+ research only, not the primary required Expert B. Gate by Brier and SN34, not AUC.
-37. F.3.c optional 7B ceiling: allow only as Block-F+ slot-3 research, likely at `288`; require ZIP/upload viability, full 55k runtime estimate <= `4h`, SN34 >= H+ by `0.005`, and Brier <= H+.
+34. F.2: first rental is DINOv3-L RSLoRA pairwise. Start `r=32, alpha=64, use_rslora=True`; MAC is primary, `mil_topk` is comparison. Train dynamic `{288,384,448}`, infer-sweep `384/448/512`, use LPT `KL=0.5`, `MSE=0.25`, Brier `0.25`, PPL/RPR patch training, AuxFFN, SCL `0.05`, deep supervision on last 4 layers, drop path `0.1`, PMM/LPT degradation, low-weight AUC loss, family/GAS-week sampler caps, raw/EMA/BEMA/SWA checkpoint race, and fresh T+bias+alpha calibration.
+35. F.3A high-resolution branch: DINOv3-H+ at `512` is the preferred high-res scale candidate. Use RSLoRA r32 first, r64 only if stable; MAC primary; same LPT/PPL/deep-supervision/SCL/distortion/drop-path/checkpoint-race stack. Gate against F.2 by calibrated SN34 and Brier.
+36. F.3B 7B measured branch: DINOv3-7B is allowed by SN34 rules if package/runtime/parity pass. Test `288` and `384` first, `512` only after timing smoke. Ship only if SN34 >= H+ by `0.005`, Brier <= H+, ZIP/upload viable, and full 55k runtime estimate has margin.
+37. F.3C heterogeneous branch: best DINO route plus MetaCLIP2/SigLIP2/PE route, evidence-space fusion (`logit_fake - logit_real`), learned fusion weights, and fresh calibration. C-RADIOv4-H is optional F+ research only, not the primary required Expert B. Gate by Brier and SN34, not AUC.
 38. F.4 mixed-size/multiview: train with resolution buckets if useful; package inference must be deterministic and freshly calibrated. Do not use arbitrary `1100`; if very high-res is tested, use `1024/1152` as research-only multiples of 16.
 
 ## 14. What Not To Do Next

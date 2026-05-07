@@ -32,6 +32,31 @@ def focal_loss(
     return loss.mean()
 
 
+def pairwise_auc_loss(logits: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
+    """Differentiable pairwise AUC ranking loss (LOGER 2026 / Calders & Jaroszewicz 2007).
+
+    For each (positive, negative) pair, penalize cases where the positive score
+    isn't strictly above the negative one. Uses the logistic / BCE-on-difference
+    form ``softplus(s_neg - s_pos)`` — equivalent to ``-log sigmoid(s_pos - s_neg)``.
+    This is the most numerically stable common 2026 choice and is what allRank
+    uses as the default pairwise BCE loss.
+
+    Score is the binary "fake-ness" margin: ``logits[:, 1] - logits[:, 0]``.
+    Returns 0 if the batch contains only one class.
+
+    Cost: O(|pos| * |neg|). At batch=32 balanced that's ~256 pair evaluations.
+    """
+    if logits.dim() != 2 or logits.size(-1) < 2:
+        raise ValueError("pairwise_auc_loss expects 2-d logits with >=2 classes")
+    score = logits[:, 1].float() - logits[:, 0].float()
+    pos = score[labels.long() == 1]
+    neg = score[labels.long() == 0]
+    if pos.numel() == 0 or neg.numel() == 0:
+        return logits.sum() * 0.0
+    diff = neg.unsqueeze(0) - pos.unsqueeze(1)
+    return F.softplus(diff).mean()
+
+
 def symmetric_kl_from_logits(logits_a: torch.Tensor, logits_b: torch.Tensor) -> torch.Tensor:
     """Symmetric KL consistency between two logit tensors.
 

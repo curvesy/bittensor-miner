@@ -172,7 +172,7 @@ The image model outputs `[B, 2]` raw logits.
 The image model never applies final softmax.
 The first serious backbone is DINOv3 ViT-L if feasible.
 The fallback backbone is DINOv3 ViT-B.
-The high-end research backbone is DINOv3 ViT-H or 7B only after runtime and package size are proven.
+The high-end ship candidates are DINOv3 ViT-H+ at `512` and DINOv3-7B at `288/384`; both are measured F.3 rental branches after F.2 readiness, not research-only. Either may replace the Slot 2 default if it beats the F.2 DINOv3-L winner on calibrated SN34 and Brier and passes ZIP, runtime, and parity gates.
 Proof-only DINOv3-B runs are allowed to validate the pipeline.
 Proof-only DINOv3-B runs are not final candidate evidence if synthetic coverage is narrow.
 Candidate DINOv3 runs require broader pure synthetic coverage before any serious push decision.
@@ -410,7 +410,7 @@ Use these fields for B.2 data audit, sampler diagnosis, replay balancing, and LO
 DINOv3-L remains the first serious rented-GPU backbone.
 H100/A6000/A100 rental changes feasible training batch size, high-resolution debug speed, and full/LoRA fine-tune feasibility.
 Rental VRAM does not remove package inference, ZIP size, train-package parity, or GASBench runtime gates.
-DINOv3-H+, MetaCLIP2, dynamic resolution, deep supervision, SCL, and drop-path belong to Block F/F+ after DINOv3-L has a package-safe candidate.
+DINOv3-H+, DINOv3-7B, MetaCLIP2/SigLIP2, dynamic resolution, deep supervision, SCL, PPL, and drop-path belong to Block F/F+ after DINOv3-L has a package-safe candidate.
 Do not promote a larger backbone until DINOv3-L has passed package preflight and GASBench gates or the user explicitly approves a research rental branch.
 LoRA is a Block F experiment, not the current V1 package default.
 Use RSLoRA for rental LoRA runs. F.2 starts DINOv3-L at `r=32`, `alpha=64`, `use_rslora=True`; `r=16` is no longer the default paid-rental pass. DINOv3-H+ starts at `r=32`, `alpha=64`, and only tests `r=64`, `alpha=64` if stable.
@@ -420,14 +420,15 @@ Horizontal flip or crop/direct-resize multiview fuses logits before softmax, the
 Do not use probability averaging for model or view fusion.
 For expert fusion, prefer evidence-space fusion: compute `logit_fake - logit_real` per expert, learn weights on the calibration split, then recalibrate the fused evidence/logits.
 Prefer DINOv3-H+ at `512` as the primary high-resolution scale branch. It is the highest-EV large single-backbone candidate because it gives 1024 ViT/16 patch tokens, keeps package size practical, and aligns with NTIRE 2026 high-resolution DINOv3 evidence.
-Try a heterogeneous DINOv3-L plus MetaCLIP2/PE route as the primary SN34/Brier branch after F.2 because decorrelated logits can improve calibration and Brier when fused in logit space.
+After F.2 code readiness and one DINOv3-L RSLoRA run, measure three aggressive lanes if rental compute is available: DINOv3-H+@512, DINOv3-7B, and heterogeneous two-expert fusion. These are separate lanes; do not let H+ or 7B replace fusion by assumption.
+Try a heterogeneous DINOv3-L/H+/7B plus MetaCLIP2/SigLIP2/PE route as a primary SN34/Brier branch after F.2 because decorrelated logits can improve calibration and Brier when fused in logit space.
 C-RADIOv4-H is allowed as an optional F.3b/F+ research expert only. It is real and potentially useful for dense/any-resolution decorrelation, but it is not the primary required Expert B until it beats MetaCLIP2/PE or DINO-only fusion on Brier/SN34 and package safety.
-A 7B-class route is allowed only as a Block-F+ slot-3 ceiling experiment, likely at `288`, because package size, upload practicality, batched runtime, and validator VRAM risk can erase training-time gains.
-7B may replace H+ only if it beats H+ by at least `0.005` calibrated SN34, has Brier no worse than H+, proves ZIP/upload viability, and estimates a full 55k image benchmark <= `4h`.
+A 7B-class route is allowed by SN34 package rules if it loads offline, emits deterministic raw logits, passes parity, and finishes GASBench. It is a serious measured rental branch, not a default ship target.
+7B may replace H+ only if it beats H+ by at least `0.005` calibrated SN34, has Brier no worse than H+, proves ZIP/upload viability, and estimates a full 55k image benchmark with runtime margin.
 Do not use arbitrary `1100` resolution. If very-high-resolution research is attempted, use deterministic multiples of 16 such as `1024` or `1152`, and keep them research-only unless runtime, parity, and calibration pass.
 Mixed-size training is allowed in Block F with resolution buckets such as `288/384/448/512`; submitted package inference must lock one deterministic resolution or one deterministic multiview schedule and must be freshly calibrated.
 F.2 rental training uses MAC as the primary DINOv3 head. `mil_topk` remains a comparison branch because it won locally under LayerNorm-only, but Block F does not assume the local winner remains best after RSLoRA and dynamic-resolution training.
-F.2 rental training uses LPT-style clean/distorted pairs with KL `0.5`, feature MSE `0.25`, Brier `0.25`, AuxFFN feature correction, supervised contrastive auxiliary weight around `0.05`, deep supervision on the last 4 layers, and SWA/EMA as final stabilizers.
+F.2 rental training uses LPT-style clean/distorted pairs with KL `0.5`, feature MSE `0.25`, Brier `0.25`, PPL-style Random Patch Replacement plus patch-wise contrastive training, AuxFFN feature correction, supervised contrastive auxiliary weight around `0.05`, deep supervision on the last 4 layers, drop path around `0.1`, and a raw/EMA/BEMA/SWA checkpoint race.
 Patch-level MIL supervision, SimLBR/LBR-style real-boundary regularization, and DOCL-style multi-layer feature consistency are Block F/F+ fixes for observed failures, not V1 defaults.
 
 ## Two-Expert Architecture
@@ -435,7 +436,7 @@ Expert A is the broad DINOv3 route.
 Expert A starts as DINOv3-L RSLoRA and can scale to DINOv3-H+ at `512`.
 Expert A uses MAC as the primary head and trains on broad real/synthetic/semisynthetic data with GAS caps.
 Expert A uses dynamic resolution and LPT-style clean/distorted training.
-Expert B is the decorrelated route: high-resolution DINOv3-H+, MetaCLIP2/PE, or optional C-RADIOv4-H research if it proves useful.
+Expert B is the decorrelated route: high-resolution DINOv3-H+, DINOv3-7B, MetaCLIP2/SigLIP2/PE, or optional C-RADIOv4-H research if it proves useful.
 Expert B overweights remaining hard cases such as document fakes, FFPP/face-swap, receipts-i2i, Nano-Banana, and fresh GAS.
 Expert B uses stronger distortions or different backbone priors.
 Both experts output `[B, 2]` logits.
@@ -468,6 +469,13 @@ MetaCLIP2 route is useful because errors may decorrelate from DINOv3.
 Train MetaCLIP2 route as frozen feature plus linear probe first.
 Do not block V1 or V2 on MetaCLIP2.
 Package only if runtime, imports, and offline construction are safe.
+
+## SigLIP2 Branch
+Use SigLIP2-giant as a heterogeneous A/B branch after MetaCLIP2 or alongside it if rental compute is available.
+SigLIP2 is not a replacement for the DINOv3 route; it is a decorrelated expert candidate for fusion.
+Train frozen features plus a calibrated linear or attention-pooling head first, then test light PEFT only if the frozen branch has useful error decorrelation.
+Fuse SigLIP2 only in evidence/logit space and recalibrate the fused logits.
+Package only if runtime, imports, offline construction, and Brier/SN34 gates pass.
 
 ## PE / Perception Encoder Branch
 PE or Perception Encoder is a Block F/F+ frozen-probe candidate for OOD generator robustness.

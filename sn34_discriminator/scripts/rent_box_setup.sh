@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# sn34_discriminator/scripts/rent_box_setup.sh
+#
+# Zero-touch bootstrap for a rental GPU box (A100 80GB / H100 / A6000).
+# Run once immediately after SSH in. Idempotent: safe to re-run if interrupted.
+#
+# Usage:
+#   bash scripts/rent_box_setup.sh [REPO_URL] [BRANCH]
+#
+# Example:
+#   bash scripts/rent_box_setup.sh https://github.com/Si-36/Bit_miner.git main
+#
+# Pass criteria before exiting:
+#   - GPU detected with >= 38 GB VRAM
+#   - torch 2.7+ with CUDA installed and importable
+#   - sn34disc package importable
+#   - DINOv3-L weights cached locally
+#   - FSDP2 self-test status == pass
+#   - Setup report written to artifacts/reports/
+
+set -euo pipefail
+
+# ── Config ─────────────────────────────────────────────────────────────────────
+REPO_URL="${1:-https://github.com/Si-36/Bit_miner.git}"
+BRANCH="${2:-main}"
+PROJECT_DIR="$HOME/sn34_discriminator"
+VENV_DIR="$PROJECT_DIR/.venv"
+DATA_DIR="/data/sn34"
+HF_CACHE="$DATA_DIR/hf_cache"
+DINO_MODEL_ID="facebook/dinov3-vitl16-pretrain-lvd1689m"
+# torch 2.7.1 ships against CUDA 12.4 wheels; adjust if rental box has 12.6+
+TORCH_CUDA_TAG="cu124"
+
+REPORT_DIR="$PROJECT_DIR/artifacts/reports"
+SETUP_LOG="/tmp/sn34_setup_$(date +%Y%m%d_%H%M%S).log"
+
+echo "=== sn34_discriminator rental box setup ===" | tee "$SETUP_LOG"
+echo "date:   $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$SETUP_LOG"
+echo "host:   $(hostname)" | tee -a "$SETUP_LOG"
+echo "repo:   $REPO_URL @ $BRANCH" | tee -a "$SETUP_LOG"
+
+# ── 1. GPU check (hard fail) ───────────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[1/9] GPU check..." | tee -a "$SETUP_LOG"
+if ! command -v nvidia-smi &>/dev/null; then
+    echo "ERROR: nvidia-smi not found. Is this a GPU box?" >&2
+    exit 1
+fi
+nvidia-smi --query-gpu=name,memory.total,driver_version \
+    --format=csv,noheader | tee -a "$SETUP_LOG"
+
+GPU_MEM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1 | tr -d ' ')
+if [ "$GPU_MEM_MB" -lt 38000 ]; then
+    echo "ERROR: GPU has ${GPU_MEM_MB}MB. Need >= 40GB for F.2 DINOv3-L at 448px." >&2
+    echo "For 80GB: r=64 and 512px are safe." >&2
+    exit 1
+fi
+echo "GPU VRAM: ${GPU_MEM_MB}MB — OK" | tee -a "$SETUP_LOG"
+
+# ── 2. Install uv (replaces pip; 2026 standard) ───────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[2/9] Installing uv..." | tee -a "$SETUP_LOG"
+if ! command -v uv &>/dev/null; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    # Add to PATH for this session
+    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+fi
+uv --version | tee -a "$SETUP_LOG"
+
+# ── 3. Clone or fast-update repo ──────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[3/9] Repo sync..." | tee -a "$SETUP_LOG"
+if [ -d "$PROJECT_DIR/.git" ]; then
+    cd "$PROJECT_DIR"
+    git fetch origin
+    git checkout "$BRANCH"
+    git pull --ff-only origin "$BRANCH"
+else
+    git clone --branch "$BRANCH" --depth 1 "$REPO_URL" "$PROJECT_DIR"
+    cd "$PROJECT_DIR"
+fi
+COMMIT=$(git rev-parse HEAD)
+echo "commit: $COMMIT" | tee -a "$SETUP_LOG"
+
+# ── 4. Directories ────────────────────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[4/9] Creating directories..." | tee -a "$SETUP_LOG"
+mkdir -p "$DATA_DIR"/{hf_cache/hub,hf_cache/datasets,gasbench_cache,checkpoints,manifests}
+mkdir -p "$PROJECT_DIR/artifacts"/{reports,packages,calibration,manifests}
+mkdir -p "$REPORT_DIR"
+
+# Move log now that report dir exists
+cp "$SETUP_LOG" "$REPORT_DIR/setup_$(date +%Y%m%d_%H%M%S).log" 2>/dev/null || true
+
+# ── 5. Python venv ────────────────────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[5/9] Creating Python 3.11 venv..." | tee -a "$SETUP_LOG"
+cd "$PROJECT_DIR"
+uv venv "$VENV_DIR" --python 3.11
+# shellcheck disable=SC1090
+source "$VENV_DIR/bin/activate"
+python --version | tee -a "$SETUP_LOG"
+
+# ── 6. Install deps with uv ───────────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[6/9] Installing dependencies (~3 min first run)..." | tee -a "$SETUP_LOG"
+
+# PyTorch 2.7.1 + CUDA — must install before project to get the right CUDA build
+uv pip install \
+    "torch==2.7.1" \
+    "torchvision==0.22.1" \
+    --index-url "https://download.pytorch.org/whl/${TORCH_CUDA_TAG}" \
+    2>&1 | tee -a "$SETUP_LOG"
+
+# Project package (editable — pulls all deps from pyproject.toml)
+uv pip install -e "$PROJECT_DIR" 2>&1 | tee -a "$SETUP_LOG"
+
+# Freeze exact versions for reproducibility
+uv pip freeze > "$REPORT_DIR/rental_pip_freeze.txt"
+echo "pip freeze saved to $REPORT_DIR/rental_pip_freeze.txt" | tee -a "$SETUP_LOG"
+
+# Quick import sanity
+python -c "
+import torch, transformers, peft, accelerate, safetensors, albumentations
+print(f'torch       {torch.__version__}  CUDA={torch.cuda.is_available()}')
+print(f'transformers {transformers.__version__}')
+print(f'peft         {peft.__version__}')
+print(f'accelerate   {accelerate.__version__}')
+print(f'albumentations {albumentations.__version__}')
+" | tee -a "$SETUP_LOG"
+
+# ── 7. HuggingFace cache/auth env ─────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[7/9] Configuring HuggingFace cache/auth..." | tee -a "$SETUP_LOG"
+export HF_HOME="$HF_CACHE"
+export HF_DATASETS_CACHE="$HF_CACHE/datasets"
+export HF_HUB_CACHE="$HF_CACHE/hub"
+export HF_XET_CACHE="$HF_CACHE/xet"
+export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
+export HF_XET_HIGH_PERFORMANCE="${HF_XET_HIGH_PERFORMANCE:-1}"
+
+# Persist for future sessions in this rental box
+cat >> "$HOME/.bashrc" <<BASHRC
+
+# sn34_discriminator Block F env — added by rent_box_setup.sh
+export HF_HOME="$HF_CACHE"
+export HF_DATASETS_CACHE="$HF_CACHE/datasets"
+export HF_HUB_CACHE="$HF_CACHE/hub"
+export HF_XET_CACHE="$HF_CACHE/xet"
+export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
+export HF_XET_HIGH_PERFORMANCE="${HF_XET_HIGH_PERFORMANCE:-1}"
+export PATH="$VENV_DIR/bin:\$PATH"
+BASHRC
+echo "HF_HOME=$HF_HOME" | tee -a "$SETUP_LOG"
+echo "HF_HUB_CACHE=$HF_HUB_CACHE" | tee -a "$SETUP_LOG"
+
+# Current HF CLI is `hf auth ...`. `HF_TOKEN` is preferred on ephemeral rental
+# boxes because it avoids writing secrets into scripts or git. If set, validate
+# and store it under the configured HF_HOME so later AutoModel calls can use it.
+if [ -n "${HF_TOKEN:-}" ]; then
+    echo "HF_TOKEN detected; logging into Hugging Face with hf auth login..." | tee -a "$SETUP_LOG"
+    hf auth login --token "$HF_TOKEN" --no-add-to-git-credential 2>&1 | tee -a "$SETUP_LOG"
+    hf auth whoami 2>&1 | tee -a "$SETUP_LOG"
+else
+    echo "HF_TOKEN not set. Public/previously-cached HF repos will work; gated repos may fail." | tee -a "$SETUP_LOG"
+    echo "If DINOv3 download fails with 401/403, export HF_TOKEN and rerun setup." | tee -a "$SETUP_LOG"
+fi
+
+# ── 8. Pre-download DINOv3-L ─────────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[8/9] Pre-downloading DINOv3-L ($DINO_MODEL_ID)..." | tee -a "$SETUP_LOG"
+echo "This saves ~1.2GB download at training start." | tee -a "$SETUP_LOG"
+python - <<PYEOF 2>&1 | tee -a "$SETUP_LOG"
+import os
+os.environ["HF_HOME"] = "$HF_CACHE"
+os.environ["HF_HUB_CACHE"] = "$HF_CACHE/hub"
+from transformers import AutoConfig, AutoModel
+model_id = "$DINO_MODEL_ID"
+print(f"Downloading config for {model_id}...")
+cfg = AutoConfig.from_pretrained(model_id)
+print(f"  hidden_size={cfg.hidden_size}  num_layers={cfg.num_hidden_layers}")
+print(f"Downloading weights for {model_id}...")
+m = AutoModel.from_pretrained(model_id)
+params = sum(p.numel() for p in m.parameters()) / 1e6
+print(f"  {params:.0f}M parameters — cached OK")
+del m
+PYEOF
+
+# ── 9. FSDP2 self-test (hard gate) ────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "[9/9] Running FSDP2 self-test..." | tee -a "$SETUP_LOG"
+FSDP_REPORT="$REPORT_DIR/fsdp2_selftest_$(date +%Y%m%d_%H%M%S).json"
+
+python -m sn34disc.training.distributed \
+    --device cuda \
+    --steps 2 \
+    --report "$FSDP_REPORT" \
+    2>&1 | tee -a "$SETUP_LOG"
+
+# Parse result
+FSDP_STATUS=$(python -c "import json; print(json.load(open('$FSDP_REPORT'))['status'])" 2>/dev/null || echo "error")
+if [ "$FSDP_STATUS" != "pass" ]; then
+    echo "" | tee -a "$SETUP_LOG"
+    echo "FATAL: FSDP2 self-test status='$FSDP_STATUS'. Do not proceed." >&2
+    echo "Check $FSDP_REPORT for details." >&2
+    exit 1
+fi
+echo "FSDP2 self-test: PASSED" | tee -a "$SETUP_LOG"
+
+# ── Done ──────────────────────────────────────────────────────────────────────
+echo "" | tee -a "$SETUP_LOG"
+echo "=================================================" | tee -a "$SETUP_LOG"
+echo " Setup complete — rental box is ready for F.2." | tee -a "$SETUP_LOG"
+echo "=================================================" | tee -a "$SETUP_LOG"
+echo "" | tee -a "$SETUP_LOG"
+echo "Activate env : source $VENV_DIR/bin/activate"
+echo "Next step    : bash scripts/rent_box_smoke.sh"
+echo "Report saved : $REPORT_DIR/"

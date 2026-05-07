@@ -26,6 +26,7 @@ dependencies = [
   "peft>=0.17.0",
   "accelerate>=1.8.0",
   "mlflow>=3.0.0",
+  "albumentations>=2.0.0",
   "ruff>=0.8.0",
   "pytest>=8.0.0"
 ]

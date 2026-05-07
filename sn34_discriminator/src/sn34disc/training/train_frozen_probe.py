@@ -14,7 +14,7 @@ from safetensors.torch import save_file
 from torch.utils.data import DataLoader, Dataset
 
 from sn34disc.calibration.logit_calibrator import fit_calibrator
-from sn34disc.data.common import manifest_hash, write_json, write_parquet
+from sn34disc.data.common import manifest_hash, project_root, write_json, write_parquet
 from sn34disc.data.hard_bucket_sampler import build_family_diverse_batch_sampler
 from sn34disc.data.manifest_policy import DEFAULT_C2_SPLIT_MANIFEST, validate_training_manifest
 from sn34disc.evaluation.metrics import compute_binary_metrics, logits_to_probs
@@ -687,7 +687,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Train frozen DINOv3 probe on the active size-safe C.2 split.")
     parser.add_argument("--manifest", type=Path, default=DEFAULT_C2_SPLIT_MANIFEST)
     parser.add_argument("--model-name", default="facebook/dinov3-vitb16-pretrain-lvd1689m")
-    parser.add_argument("--output-dir", type=Path, default=Path("sn34_discriminator/runs/experiments/frozen_probe_dinov3_b"))
+    parser.add_argument("--output-dir", type=Path, default=project_root() / "runs/experiments/frozen_probe_dinov3_b")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=1e-3)

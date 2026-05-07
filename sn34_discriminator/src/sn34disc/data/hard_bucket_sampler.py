@@ -30,6 +30,10 @@ class SamplerSummary:
     max_dataset_per_batch: int
     hard_weight_mean: float
     hard_weight_max: float
+    gas_rows: int
+    gas_iso_weeks: int
+    gas_week_cap_fraction: float
+    max_gas_week_per_batch: int
 
 
 def _safe_bucket(value: object, fallback: str = "unknown") -> str:
@@ -57,6 +61,28 @@ def load_failure_weights(failures_parquet: Path | None) -> dict[str, float]:
     return weights
 
 
+_GAS_DATASET_TOKEN = "gasstation"
+
+
+def _is_gasstation(dataset: str) -> bool:
+    return _GAS_DATASET_TOKEN in dataset.lower()
+
+
+def _resolve_gas_week(row: dict[str, object] | pd.Series, dataset: str) -> str:
+    """Return the GAS-Station ISO week bucket key, or '' for non-GAS rows."""
+    if not _is_gasstation(dataset):
+        return ""
+    iso_week = _safe_bucket(row.get("gasstation_iso_week"), fallback="")
+    if iso_week:
+        return iso_week
+    # Fall back to upload_iso_week / generated_iso_week if present
+    for fallback_col in ("upload_iso_week", "generated_iso_week", "iso_week"):
+        v = _safe_bucket(row.get(fallback_col), fallback="")
+        if v:
+            return v
+    return "gas::unknown_week"
+
+
 def build_sampler_records(df: pd.DataFrame, failure_weights: dict[str, float] | None = None) -> list[dict[str, object]]:
     failure_weights = failure_weights or {}
     records: list[dict[str, object]] = []
@@ -75,6 +101,7 @@ def build_sampler_records(df: pd.DataFrame, failure_weights: dict[str, float] | 
         weight = float(failure_weights.get(sample_id, 1.0))
         if media_type == "semisynthetic":
             weight = max(weight, 1.5)
+        gas_week = _resolve_gas_week(row, dataset)
         records.append(
             {
                 "index": int(idx),
@@ -83,6 +110,7 @@ def build_sampler_records(df: pd.DataFrame, failure_weights: dict[str, float] | 
                 "dataset": dataset,
                 "family": family,
                 "weight": weight,
+                "gas_week": gas_week,
             }
         )
     return records
@@ -96,6 +124,7 @@ class FamilyDiverseBatchSampler(Sampler[list[int]]):
         seed: int = 34,
         family_cap_fraction: float = 0.25,
         dataset_cap_fraction: float = 0.30,
+        gas_week_cap_fraction: float = 0.10,
         num_samples: int | None = None,
     ):
         if batch_size <= 0:
@@ -107,9 +136,11 @@ class FamilyDiverseBatchSampler(Sampler[list[int]]):
         self.seed = int(seed)
         self.family_cap_fraction = float(family_cap_fraction)
         self.dataset_cap_fraction = float(dataset_cap_fraction)
+        self.gas_week_cap_fraction = float(gas_week_cap_fraction)
         self.num_samples = int(num_samples or len(records))
         self.max_family_per_batch = max(1, math.floor(self.batch_size * self.family_cap_fraction))
         self.max_dataset_per_batch = max(1, math.floor(self.batch_size * self.dataset_cap_fraction))
+        self.max_gas_week_per_batch = max(1, math.floor(self.batch_size * self.gas_week_cap_fraction))
 
     def __len__(self) -> int:
         return math.ceil(self.num_samples / self.batch_size)
@@ -118,6 +149,7 @@ class FamilyDiverseBatchSampler(Sampler[list[int]]):
         batch: list[int] = []
         family_counts: Counter[str] = Counter()
         dataset_counts: Counter[str] = Counter()
+        gas_week_counts: Counter[str] = Counter()
         attempts = 0
         max_attempts = self.batch_size * 100
         while len(batch) < self.batch_size and attempts < max_attempts:
@@ -126,13 +158,18 @@ class FamilyDiverseBatchSampler(Sampler[list[int]]):
             record = self.records[choice]
             family = str(record["family"])
             dataset = str(record["dataset"])
+            gas_week = str(record.get("gas_week", ""))
             if family_counts[family] >= self.max_family_per_batch:
                 continue
             if dataset_counts[dataset] >= self.max_dataset_per_batch:
                 continue
+            if gas_week and gas_week_counts[gas_week] >= self.max_gas_week_per_batch:
+                continue
             batch.append(int(record["index"]))
             family_counts[family] += 1
             dataset_counts[dataset] += 1
+            if gas_week:
+                gas_week_counts[gas_week] += 1
         while len(batch) < self.batch_size:
             choice = int(torch.multinomial(weights, num_samples=1, replacement=True, generator=generator).item())
             batch.append(int(self.records[choice]["index"]))
@@ -157,6 +194,7 @@ def build_family_diverse_batch_sampler(
     failures_parquet: Path | None = None,
     family_cap_fraction: float = 0.25,
     dataset_cap_fraction: float = 0.30,
+    gas_week_cap_fraction: float = 0.10,
 ) -> tuple[FamilyDiverseBatchSampler, dict[str, object]]:
     failure_weights = load_failure_weights(failures_parquet)
     records = build_sampler_records(df, failure_weights)
@@ -166,8 +204,11 @@ def build_family_diverse_batch_sampler(
         seed=seed,
         family_cap_fraction=family_cap_fraction,
         dataset_cap_fraction=dataset_cap_fraction,
+        gas_week_cap_fraction=gas_week_cap_fraction,
     )
     weights = [float(record["weight"]) for record in records]
+    gas_records = [r for r in records if str(r.get("gas_week", ""))]
+    gas_weeks = {str(r["gas_week"]) for r in gas_records}
     summary = SamplerSummary(
         rows=len(records),
         weighted_rows=sum(1 for value in weights if value > 1.0),
@@ -179,5 +220,9 @@ def build_family_diverse_batch_sampler(
         max_dataset_per_batch=sampler.max_dataset_per_batch,
         hard_weight_mean=float(sum(weights) / max(1, len(weights))),
         hard_weight_max=float(max(weights) if weights else 0.0),
+        gas_rows=len(gas_records),
+        gas_iso_weeks=len(gas_weeks),
+        gas_week_cap_fraction=gas_week_cap_fraction,
+        max_gas_week_per_batch=sampler.max_gas_week_per_batch,
     )
     return sampler, asdict(summary)
