@@ -32,7 +32,12 @@ else
 fi
 PROJECT_DIR="${PROJECT_DIR:-$DEFAULT_PROJECT_DIR}"
 VENV_DIR="$PROJECT_DIR/.venv"
-DATA_DIR="/data/sn34"
+DEFAULT_DATA_DIR="/data/sn34"
+if mkdir -p "$DEFAULT_DATA_DIR" 2>/dev/null; then
+    DATA_DIR="${DATA_DIR:-$DEFAULT_DATA_DIR}"
+else
+    DATA_DIR="${DATA_DIR:-$HOME/sn34_data}"
+fi
 HF_CACHE="$DATA_DIR/hf_cache"
 DINO_MODEL_ID="facebook/dinov3-vitl16-pretrain-lvd1689m"
 # torch 2.7.1 ships against CUDA 12.4 wheels; adjust if rental box has 12.6+

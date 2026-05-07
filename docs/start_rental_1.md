@@ -153,6 +153,15 @@
   cd ~/Bit_miner/sn34_discriminator
   bash scripts/rent_box_setup.sh
 
+  If setup fails with `/data: Permission denied`, do not use sudo unless you
+  deliberately want root-owned data directories. Prefer a user-writable data
+  path:
+
+  DATA_DIR="$HOME/sn34_data" bash scripts/rent_box_setup.sh
+
+  The setup script now falls back to `$HOME/sn34_data` automatically when
+  `/data/sn34` is not writable.
+
   Then verify GPU:
 
   nvidia-smi
@@ -770,6 +779,9 @@
   Use this exact sequence:
 
   cd ~/Bit_miner/sn34_discriminator
+
+  # Optional if /data is not writable on your rental:
+  # export DATA_DIR="$HOME/sn34_data"
 
   bash scripts/rent_box_setup.sh
 
