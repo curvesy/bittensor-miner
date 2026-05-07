@@ -18,17 +18,17 @@
 
   If repo already exists:
 
-  cd ~/sn34_discriminator
+  cd ~/Bit_miner/sn34_discriminator
   git status
 
   If not:
 
-  git clone <your-repo-url> ~/sn34_discriminator
-  cd ~/sn34_discriminator
+  git clone https://github.com/Si-36/Bit_miner.git ~/Bit_miner
+  cd ~/Bit_miner/sn34_discriminator
 
   If you are copying from local machine, use rsync from your local terminal:
 
-  rsync -av --progress /home/sina/projects/BitMind_discriminator/sn34_discriminator/ user@rental-ip:~/sn34_discriminator/
+  rsync -av --progress /home/sina/projects/BitMind_discriminator/sn34_discriminator/ user@rental-ip:~/Bit_miner/sn34_discriminator/
 
   Also copy needed local data/cache if not already on the box. The key file must exist:
 
@@ -79,14 +79,22 @@
   - Do not add the token to git credentials unless you need HF git pushes.
   - Cache the model once, then export packages with offline/local files.
 
-  For an ephemeral rental box, use a read token:
+  Do not run `hf auth login` before setup. On a fresh rental box, `hf` will not
+  exist yet. `rent_box_setup.sh` installs the Python environment first, then
+  uses `hf auth login` if `HF_TOKEN` exists.
+
+  For an ephemeral rental box, use a read token by exporting it before setup:
 
   export HF_TOKEN="hf_xxx_your_token_here"
-  hf auth login --token "$HF_TOKEN" --no-add-to-git-credential
-  hf auth whoami
 
-  If you do not want the token stored on the box at all, skip `hf auth login`
-  and only export `HF_TOKEN` in the shell before running setup/training:
+  Important:
+
+  - No leading space inside the token value.
+  - Do not paste the token into repo files.
+  - If you pasted a token into chat/logs, revoke it and create a new read token.
+
+  If you do not want the token stored on the box at all, just keep it as an
+  environment variable for the current shell and do not run manual login:
 
   export HF_TOKEN="hf_xxx_your_token_here"
 
@@ -103,7 +111,7 @@
   Do not use old variables like `HUGGING_FACE_HUB_TOKEN`.
   Avoid `TRANSFORMERS_CACHE`; use `HF_HUB_CACHE`.
 
-  Then test DINO access:
+  After setup installs dependencies, test DINO access:
 
   python - <<'PY'
   import os
@@ -131,7 +139,6 @@
   - If setup fails at DINO download with 401/403, run:
 
   export HF_TOKEN="hf_xxx_your_token_here"
-  hf auth login --token "$HF_TOKEN" --no-add-to-git-credential
   bash scripts/rent_box_setup.sh
 
   - After DINO is cached, export/package uses local files and should not need
@@ -143,7 +150,7 @@
 
   From the rental box:
 
-  cd ~/sn34_discriminator
+  cd ~/Bit_miner/sn34_discriminator
   bash scripts/rent_box_setup.sh
 
   Then verify GPU:
@@ -705,9 +712,9 @@
 
   From local machine:
 
-  rsync -av --progress user@rental-ip:~/sn34_discriminator/runs/experiments/f2_dinov3l_rslora_r32 ./sn34_discriminator/runs/experiments/
-  rsync -av --progress user@rental-ip:~/sn34_discriminator/artifacts/benchmarks ./sn34_discriminator/artifacts/
-  rsync -av --progress user@rental-ip:~/sn34_discriminator/artifacts/reports ./sn34_discriminator/artifacts/
+  rsync -av --progress user@rental-ip:~/Bit_miner/sn34_discriminator/runs/experiments/f2_dinov3l_rslora_r32 ./sn34_discriminator/runs/experiments/
+  rsync -av --progress user@rental-ip:~/Bit_miner/sn34_discriminator/artifacts/benchmarks ./sn34_discriminator/artifacts/
+  rsync -av --progress user@rental-ip:~/Bit_miner/sn34_discriminator/artifacts/reports ./sn34_discriminator/artifacts/
 
   ———
 
@@ -762,7 +769,7 @@
 
   Use this exact sequence:
 
-  cd ~/sn34_discriminator
+  cd ~/Bit_miner/sn34_discriminator
 
   bash scripts/rent_box_setup.sh
 

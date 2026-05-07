@@ -23,7 +23,14 @@ set -euo pipefail
 # ── Config ─────────────────────────────────────────────────────────────────────
 REPO_URL="${1:-https://github.com/Si-36/Bit_miner.git}"
 BRANCH="${2:-main}"
-PROJECT_DIR="$HOME/sn34_discriminator"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+if [ -f "$SCRIPT_PROJECT_DIR/pyproject.toml" ]; then
+    DEFAULT_PROJECT_DIR="$SCRIPT_PROJECT_DIR"
+else
+    DEFAULT_PROJECT_DIR="$HOME/sn34_discriminator"
+fi
+PROJECT_DIR="${PROJECT_DIR:-$DEFAULT_PROJECT_DIR}"
 VENV_DIR="$PROJECT_DIR/.venv"
 DATA_DIR="/data/sn34"
 HF_CACHE="$DATA_DIR/hf_cache"
@@ -38,6 +45,7 @@ echo "=== sn34_discriminator rental box setup ===" | tee "$SETUP_LOG"
 echo "date:   $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$SETUP_LOG"
 echo "host:   $(hostname)" | tee -a "$SETUP_LOG"
 echo "repo:   $REPO_URL @ $BRANCH" | tee -a "$SETUP_LOG"
+echo "project_dir: $PROJECT_DIR" | tee -a "$SETUP_LOG"
 
 # ── 1. GPU check (hard fail) ───────────────────────────────────────────────────
 echo "" | tee -a "$SETUP_LOG"
@@ -75,11 +83,14 @@ if [ -d "$PROJECT_DIR/.git" ]; then
     git fetch origin
     git checkout "$BRANCH"
     git pull --ff-only origin "$BRANCH"
+elif [ -f "$PROJECT_DIR/pyproject.toml" ]; then
+    cd "$PROJECT_DIR"
+    echo "Using existing project checkout at $PROJECT_DIR" | tee -a "$SETUP_LOG"
 else
     git clone --branch "$BRANCH" --depth 1 "$REPO_URL" "$PROJECT_DIR"
     cd "$PROJECT_DIR"
 fi
-COMMIT=$(git rev-parse HEAD)
+COMMIT=$(git rev-parse HEAD 2>/dev/null || git -C "$PROJECT_DIR/.." rev-parse HEAD 2>/dev/null || echo "unknown")
 echo "commit: $COMMIT" | tee -a "$SETUP_LOG"
 
 # ── 4. Directories ────────────────────────────────────────────────────────────
