@@ -147,6 +147,16 @@ uv pip install -e "$PROJECT_DIR" 2>&1 | tee -a "$SETUP_LOG"
 GASBENCH_SPEC="${GASBENCH_SPEC:-git+https://github.com/BitMind-AI/gasbench.git@main}"
 uv pip install --no-deps "$GASBENCH_SPEC" 2>&1 | tee -a "$SETUP_LOG"
 
+# Runtime deps that GASBench imports at module import / CLI time. Keep this list
+# explicit so GASBench cannot force its pinned torch/torchvision versions.
+GASBENCH_RUNTIME_DEPS=(
+    "decord>=0.6.0"
+    "opencv-python-headless>=4.10.0"
+    "soundfile>=0.13.0"
+    "librosa>=0.11.0"
+)
+uv pip install "${GASBENCH_RUNTIME_DEPS[@]}" 2>&1 | tee -a "$SETUP_LOG"
+
 # Freeze exact versions for reproducibility
 uv pip freeze > "$REPORT_DIR/rental_pip_freeze.txt"
 echo "pip freeze saved to $REPORT_DIR/rental_pip_freeze.txt" | tee -a "$SETUP_LOG"
