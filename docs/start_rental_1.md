@@ -153,6 +153,15 @@
   cd ~/Bit_miner/sn34_discriminator
   bash scripts/rent_box_setup.sh
 
+  After setup, every new shell should restore the rental environment with:
+
+  cd ~/Bit_miner/sn34_discriminator
+  source scripts/rental_env.sh
+
+  This restores `PATH` for `uv`, activates `.venv`, and exports `DATA_DIR`,
+  `GASBENCH_CACHE`, and Hugging Face cache variables. Do this before smoke,
+  training, sweep, export, or data download commands.
+
   On an RTX A6000 with driver CUDA `12.8`, setup installs the modern stable
   PyTorch CUDA stack from the `cu128` wheel index:
 
@@ -182,6 +191,56 @@
 
   The setup script now falls back to `$HOME/sn34_data` automatically when
   `/data/sn34` is not writable.
+
+  ———
+
+  ## 4.1 If Training Data Is Missing
+
+  The B.2.9 manifest is only an index. It does not contain images. If smoke
+  fails with missing `local_path` files, choose exactly one path:
+
+  - Fast path: copy/sync the existing local `gasbench_cache` to the rental.
+  - Clean rental path: clone/install GASBench, download data on rental, rebuild
+    B.2.9 so paths are rental-local.
+
+  For the clean rental path:
+
+  cd ~/Bit_miner
+  test -d gasbench || git clone https://github.com/BitMind-AI/gasbench.git
+  cd ~/Bit_miner/sn34_discriminator
+  source scripts/rental_env.sh
+  test -d ~/Bit_miner/gasbench
+  uv pip install -e ~/Bit_miner/gasbench
+  python -c "import gasbench; print(gasbench.__file__)"
+
+  If `git clone` fails or the repo URL changes, stop and fix that first. Do not
+  run `uv pip install -e ~/Bit_miner/gasbench` unless the directory exists.
+
+  Then download and rebuild:
+
+  python -m gasbench.cli download \
+    --modality image \
+    --full \
+    --cache-dir "$GASBENCH_CACHE" \
+    --concurrent 3 \
+    --seed 34 \
+    --no-eviction
+
+  DATA_DIR="$DATA_DIR" GASBENCH_CACHE="$GASBENCH_CACHE" bash scripts/build_b29_manifest.sh
+
+  If the build writes `block_b29_candidate_splits.parquet`, inspect it first,
+  then make the expected F.2 default name:
+
+  python - <<'PY'
+  import pandas as pd
+  p="artifacts/manifests/block_b29_candidate_splits.parquet"
+  df=pd.read_parquet(p)
+  print(df.groupby(["split","label"]).size())
+  print(df["local_path"].head().to_string())
+  PY
+
+  cp artifacts/manifests/block_b29_candidate_splits.parquet \
+     artifacts/manifests/block_b29_balanced_splits.parquet
 
   Then verify GPU:
 
@@ -801,12 +860,14 @@
 
   cd ~/Bit_miner/sn34_discriminator
 
+  source scripts/rental_env.sh
+
   # Optional if /data is not writable on your rental:
   # export DATA_DIR="$HOME/sn34_data"
 
   bash scripts/rent_box_setup.sh
 
-  source .venv/bin/activate
+  source scripts/rental_env.sh
 
   python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 
