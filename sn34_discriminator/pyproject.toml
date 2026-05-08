@@ -9,8 +9,8 @@ description = "BitMind SN34 discriminator model factory"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "torch>=2.7.1",
-  "torchvision>=0.22.1",
+  "torch>=2.10.0",
+  "torchvision>=0.25.0",
   "transformers>=4.56.0",
   "safetensors>=0.4.0",
   "datasets>=4.0.0",

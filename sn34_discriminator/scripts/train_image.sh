@@ -27,7 +27,9 @@ set -euo pipefail
 RUN_NAME="${1:-f2_dinov3l_rslora_r32}"
 shift || true   # drop run_name; remaining args pass through to python
 
-PROJECT_DIR="${PROJECT_DIR:-$HOME/sn34_discriminator}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$SCRIPT_PROJECT_DIR}"
 VENV_DIR="$PROJECT_DIR/.venv"
 # F.2 default = B.2.9 balanced manifest (the data that produced the GASBench jump).
 # Old B.2 candidate splits are NOT acceptable for paid F.2 rentals — explicitly
@@ -156,5 +158,6 @@ echo "Report : $OUTPUT_DIR/train_report.json"
 echo "Ckpt   : $OUTPUT_DIR/best_lora.safetensors"
 echo ""
 echo "Next:"
-echo "  1. bash scripts/export_lora_package.sh $OUTPUT_DIR    # merge LoRA + parity"
-echo "  2. bash scripts/run_gasbench_image.sh                 # evaluate on GASBench"
+echo "  1. bash scripts/sweep_resolutions.sh $OUTPUT_DIR      # pick calibrated checkpoint/resolution"
+echo "  2. bash scripts/export_lora_package.sh $OUTPUT_DIR    # merge LoRA + parity"
+echo "  3. bash scripts/run_gasbench_image.sh                 # evaluate on GASBench"

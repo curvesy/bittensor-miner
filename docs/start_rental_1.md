@@ -153,6 +153,27 @@
   cd ~/Bit_miner/sn34_discriminator
   bash scripts/rent_box_setup.sh
 
+  On an RTX A6000 with driver CUDA `12.8`, setup installs the modern stable
+  PyTorch CUDA stack from the `cu128` wheel index:
+
+  - `torch==2.10.0`
+  - `torchvision==0.25.0`
+  - index: `https://download.pytorch.org/whl/cu128`
+
+  This is intentional. Do not use the old `cu124` index. The rental driver
+  reports CUDA 12.8, and the PyTorch wheel carries the CUDA runtime. If you
+  must override for a different rental image:
+
+  TORCH_CUDA_TAG=cu126 bash scripts/rent_box_setup.sh
+
+  If you intentionally want to test a newer PyTorch, override explicitly and
+  run the full smoke/parity chain before paid training:
+
+  TORCH_VERSION=2.11.0 TORCHVISION_VERSION=0.26.0 TORCH_CUDA_TAG=cu130 bash scripts/rent_box_setup.sh
+
+  Do not start F.2 on a newer untested stack until `f2_smoke_chain.sh`, LoRA
+  export, and package parity pass on that exact stack.
+
   If setup fails with `/data: Permission denied`, do not use sudo unless you
   deliberately want root-owned data directories. Prefer a user-writable data
   path:

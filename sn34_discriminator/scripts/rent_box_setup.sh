@@ -12,7 +12,7 @@
 #
 # Pass criteria before exiting:
 #   - GPU detected with >= 38 GB VRAM
-#   - torch 2.7+ with CUDA installed and importable
+#   - modern torch with CUDA installed and importable
 #   - sn34disc package importable
 #   - DINOv3-L weights cached locally
 #   - FSDP2 self-test status == pass
@@ -40,8 +40,16 @@ else
 fi
 HF_CACHE="$DATA_DIR/hf_cache"
 DINO_MODEL_ID="facebook/dinov3-vitl16-pretrain-lvd1689m"
-# torch 2.7.1 ships against CUDA 12.4 wheels; adjust if rental box has 12.6+
-TORCH_CUDA_TAG="cu124"
+# Modern stable rental default. PyTorch 2.10 supports CUDA 12.8 as a stable
+# build target; keep these overrideable so a rental image can force a newer
+# torch only after the smoke chain and parity prove compatibility.
+#
+# Examples:
+#   TORCH_CUDA_TAG=cu126 bash scripts/rent_box_setup.sh
+#   TORCH_VERSION=2.11.0 TORCHVISION_VERSION=0.26.0 TORCH_CUDA_TAG=cu130 bash scripts/rent_box_setup.sh
+TORCH_VERSION="${TORCH_VERSION:-2.10.0}"
+TORCHVISION_VERSION="${TORCHVISION_VERSION:-0.25.0}"
+TORCH_CUDA_TAG="${TORCH_CUDA_TAG:-cu128}"
 
 REPORT_DIR="$PROJECT_DIR/artifacts/reports"
 SETUP_LOG="/tmp/sn34_setup_$(date +%Y%m%d_%H%M%S).log"
@@ -121,10 +129,12 @@ python --version | tee -a "$SETUP_LOG"
 echo "" | tee -a "$SETUP_LOG"
 echo "[6/9] Installing dependencies (~3 min first run)..." | tee -a "$SETUP_LOG"
 
-# PyTorch 2.7.1 + CUDA — must install before project to get the right CUDA build
+# PyTorch CUDA wheels — must install before project to get the right CUDA build.
+# Do not rely on the system CUDA toolkit; the PyTorch wheel carries the CUDA
+# runtime. The wheel tag must exist for the requested torch version.
 uv pip install \
-    "torch==2.7.1" \
-    "torchvision==0.22.1" \
+    "torch==${TORCH_VERSION}" \
+    "torchvision==${TORCHVISION_VERSION}" \
     --index-url "https://download.pytorch.org/whl/${TORCH_CUDA_TAG}" \
     2>&1 | tee -a "$SETUP_LOG"
 

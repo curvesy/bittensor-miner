@@ -25,7 +25,9 @@ TRAIN_REPORT="$RUN_DIR/train_report.json"
 EXPORT_REPORT="$RUN_DIR/export_report.json"
 SELECTED="$RUN_DIR/selected_candidate.json"
 
-PROJECT_DIR="${PROJECT_DIR:-$HOME/sn34_discriminator}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$SCRIPT_PROJECT_DIR}"
 VENV_DIR="$PROJECT_DIR/.venv"
 # shellcheck disable=SC1090
 [ -f "$VENV_DIR/bin/activate" ] && source "$VENV_DIR/bin/activate"

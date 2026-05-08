@@ -22,7 +22,9 @@ set -euo pipefail
 RUN_NAME="${1:-f2_smoke}"
 shift || true
 
-PROJECT_DIR="${PROJECT_DIR:-$HOME/sn34_discriminator}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$SCRIPT_PROJECT_DIR}"
 RUN_DIR="$PROJECT_DIR/runs/experiments/$RUN_NAME"
 PACKAGE_DIR="$RUN_DIR/package"
 EPOCHS="${EPOCHS:-1}"

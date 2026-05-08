@@ -28,7 +28,8 @@ set -euo pipefail
 
 IMG_SIZE="${1:-288}"
 BATCH_SIZE="${2:-16}"
-PROJECT_DIR="$HOME/sn34_discriminator"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 VENV_DIR="$PROJECT_DIR/.venv"
 REPORT_DIR="$PROJECT_DIR/artifacts/reports"
 REPORT_FILE="$REPORT_DIR/smoke_$(date +%Y%m%d_%H%M%S)_${IMG_SIZE}px_b${BATCH_SIZE}.json"
