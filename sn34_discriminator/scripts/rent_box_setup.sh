@@ -151,6 +151,7 @@ uv pip install --no-deps "$GASBENCH_SPEC" 2>&1 | tee -a "$SETUP_LOG"
 # explicit so GASBench cannot force its pinned torch/torchvision versions.
 GASBENCH_RUNTIME_DEPS=(
     "decord>=0.6.0"
+    "modelscope>=1.24.0"
     "opencv-python-headless>=4.10.0"
     "soundfile>=0.13.0"
     "librosa>=0.11.0"
