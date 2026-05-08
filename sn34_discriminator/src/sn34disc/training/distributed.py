@@ -101,6 +101,8 @@ def run_fsdp2_toy_backward(device_name: str = "auto", steps: int = 2) -> dict[st
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
         device = torch.device(device_name)
+    if device.type == "cuda" and device.index is None:
+        device = torch.device("cuda", torch.cuda.current_device())
     if device.type != "cuda":
         return {
             "status": "skip",
@@ -109,7 +111,7 @@ def run_fsdp2_toy_backward(device_name: str = "auto", steps: int = 2) -> dict[st
             "note": "FSDP2 toy backward is intended for the rental CUDA box.",
         }
     if device.type == "cuda":
-        torch.cuda.set_device(device)
+        torch.cuda.set_device(device.index)
 
     initialized_here = _init_single_rank_process_group(device)
     try:
