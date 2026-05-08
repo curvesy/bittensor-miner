@@ -72,6 +72,20 @@ EVAL_RESOLUTION = 384
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 DINO_L_MODEL_ID = "facebook/dinov3-vitl16-pretrain-lvd1689m"
+DINO_LORA_TARGET_SUFFIXES = (
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "query",
+    "key",
+    "value",
+    "dense",
+    "fc1",
+    "fc2",
+    "wi",
+    "wo",
+)
 
 
 # ── MAC head ──────────────────────────────────────────────────────────────────
@@ -106,6 +120,43 @@ class MACHead(nn.Module):
         parts.append(patches.mean(1))
         feat = torch.cat(parts, dim=-1).float()
         return feat, self.mlp(feat)
+
+
+def resolve_lora_target_modules(
+    model: nn.Module,
+    requested: list[str] | None = None,
+) -> list[str]:
+    """Resolve LoRA target module suffixes against the loaded backbone.
+
+    Transformers/PEFT releases have changed DINO-family projection names
+    (`query/key/value/dense` vs `q_proj/k_proj/v_proj/o_proj` etc.). PEFT
+    expects target suffixes that actually exist in the current model; otherwise
+    the rental fails before training. This resolver keeps explicit user targets
+    strict, but auto-discovers the default projection suffixes.
+    """
+    linear_suffixes = {
+        name.rsplit(".", 1)[-1]
+        for name, module in model.named_modules()
+        if isinstance(module, nn.Linear)
+    }
+    if requested:
+        missing = sorted(set(requested) - linear_suffixes)
+        if missing:
+            sample = ", ".join(sorted(linear_suffixes)[:40])
+            raise ValueError(
+                f"Requested LoRA target module(s) not found: {missing}. "
+                f"Available Linear suffixes include: {sample}"
+            )
+        return sorted(dict.fromkeys(requested))
+
+    targets = [suffix for suffix in DINO_LORA_TARGET_SUFFIXES if suffix in linear_suffixes]
+    if not targets:
+        sample = ", ".join(sorted(linear_suffixes)[:40])
+        raise ValueError(
+            "Could not auto-resolve LoRA targets for this backbone. "
+            f"Available Linear suffixes include: {sample}"
+        )
+    return targets
 
 
 # ── AuxFFN: LPT inverted-bottleneck feature corrector ─────────────────────────
@@ -569,7 +620,8 @@ def train(
 
     # ── RSLoRA ─────────────────────────────────────────────────────────────────
     from peft import LoraConfig, get_peft_model
-    targets = lora_targets or ["query", "key", "value", "dense"]
+    targets = resolve_lora_target_modules(backbone, lora_targets)
+    print(f"[train_lora] LoRA target modules: {targets}")
     lora_cfg = LoraConfig(
         r=lora_r,
         lora_alpha=lora_alpha,

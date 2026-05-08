@@ -201,6 +201,41 @@ def test_mac_head_no_registers():
     assert feat.shape == (2, 2 * 384)  # CLS + patch_mean only
 
 
+def test_resolve_lora_target_modules_modern_and_legacy_names():
+    from sn34disc.training.train_lora import resolve_lora_target_modules
+
+    class Toy(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q_proj = nn.Linear(4, 4)
+            self.k_proj = nn.Linear(4, 4)
+            self.v_proj = nn.Linear(4, 4)
+            self.o_proj = nn.Linear(4, 4)
+            self.fc1 = nn.Linear(4, 8)
+            self.fc2 = nn.Linear(8, 4)
+            self.classifier = nn.Linear(4, 2)
+
+    targets = resolve_lora_target_modules(Toy())
+    assert targets == ["q_proj", "k_proj", "v_proj", "o_proj", "fc1", "fc2"]
+
+    class Legacy(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.query = nn.Linear(4, 4)
+            self.key = nn.Linear(4, 4)
+            self.value = nn.Linear(4, 4)
+            self.dense = nn.Linear(4, 4)
+
+    assert resolve_lora_target_modules(Legacy()) == ["query", "key", "value", "dense"]
+
+
+def test_resolve_lora_target_modules_explicit_missing_raises():
+    from sn34disc.training.train_lora import resolve_lora_target_modules
+    model = nn.Sequential(nn.Linear(4, 2))
+    with pytest.raises(ValueError, match="Requested LoRA target"):
+        resolve_lora_target_modules(model, ["query"])
+
+
 # ── AuxFFN identity-at-init ──────────────────────────────────────────────────
 
 def test_aux_ffn_identity_at_init():
