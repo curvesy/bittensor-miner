@@ -145,15 +145,25 @@ uv pip install -e "$PROJECT_DIR" 2>&1 | tee -a "$SETUP_LOG"
 uv pip freeze > "$REPORT_DIR/rental_pip_freeze.txt"
 echo "pip freeze saved to $REPORT_DIR/rental_pip_freeze.txt" | tee -a "$SETUP_LOG"
 
-# Quick import sanity
+# Quick import sanity (incl. gasbench, which is now a transitive dep)
 python -c "
-import torch, transformers, peft, accelerate, safetensors, albumentations
-print(f'torch       {torch.__version__}  CUDA={torch.cuda.is_available()}')
-print(f'transformers {transformers.__version__}')
-print(f'peft         {peft.__version__}')
-print(f'accelerate   {accelerate.__version__}')
+import torch, transformers, peft, accelerate, safetensors, albumentations, gasbench
+print(f'torch         {torch.__version__}  CUDA={torch.cuda.is_available()}')
+print(f'transformers  {transformers.__version__}')
+print(f'peft          {peft.__version__}')
+print(f'accelerate    {accelerate.__version__}')
 print(f'albumentations {albumentations.__version__}')
+print(f'gasbench      {getattr(gasbench, \"__version__\", \"installed\")}')
 " | tee -a "$SETUP_LOG"
+
+# Verify gasbench module/CLI. Use `python -m` instead of relying on a console
+# script name because direct Git installs can differ in entry-point exposure.
+if python -m gasbench.cli --version >/dev/null 2>&1; then
+    echo "gasbench CLI : python -m gasbench.cli" | tee -a "$SETUP_LOG"
+else
+    echo "ERROR: gasbench CLI not importable after install. Aborting." >&2
+    exit 1
+fi
 
 # ── 7. HuggingFace cache/auth env ─────────────────────────────────────────────
 echo "" | tee -a "$SETUP_LOG"
@@ -166,9 +176,17 @@ export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
 export HF_XET_HIGH_PERFORMANCE="${HF_XET_HIGH_PERFORMANCE:-1}"
 
 # Persist for future sessions in this rental box
+# 2026 single-source-of-truth env vars. SN34_DATA_ROOT is what the trainer,
+# sweep, exporter, and verifier all consult to find the gasbench cache.
+export SN34_DATA_ROOT="$DATA_DIR"
+export GASBENCH_CACHE="$DATA_DIR/gasbench_cache"
+
 cat >> "$HOME/.bashrc" <<BASHRC
 
 # sn34_discriminator Block F env — added by rent_box_setup.sh
+export SN34_DATA_ROOT="$DATA_DIR"
+export DATA_DIR="$DATA_DIR"
+export GASBENCH_CACHE="$DATA_DIR/gasbench_cache"
 export HF_HOME="$HF_CACHE"
 export HF_DATASETS_CACHE="$HF_CACHE/datasets"
 export HF_HUB_CACHE="$HF_CACHE/hub"
@@ -240,5 +258,20 @@ echo " Setup complete — rental box is ready for F.2." | tee -a "$SETUP_LOG"
 echo "=================================================" | tee -a "$SETUP_LOG"
 echo "" | tee -a "$SETUP_LOG"
 echo "Activate env : source $VENV_DIR/bin/activate"
-echo "Next step    : bash scripts/rent_box_smoke.sh"
+echo ""
+echo "Env vars now active in this shell (also persisted in ~/.bashrc):"
+echo "  SN34_DATA_ROOT  = $DATA_DIR"
+echo "  GASBENCH_CACHE  = $DATA_DIR/gasbench_cache"
+echo "  HF_HOME         = $HF_CACHE"
+echo ""
+echo "Next steps (2026 winning recipe):"
+echo "  1. bash scripts/download_data_on_rental.sh   # ~3-5 h, 138 GB"
+echo "  2. bash scripts/build_b29_manifest.sh        # 32K train, GAS=30%, holdout W19"
+echo "  3. bash scripts/verify_b29_data.sh           # hard-fail if any path missing"
+echo "  4. bash scripts/f2_smoke_chain.sh            # 1-epoch end-to-end smoke"
+echo "  5. bash scripts/train_image.sh               # paid F.2 run (~3-4 h)"
+echo "  6. bash scripts/sweep_resolutions.sh <run>   # pick calibrated winner"
+echo "  7. bash scripts/export_lora_package.sh <run> # merge LoRA + parity"
+echo "  8. bash scripts/run_gasbench_image.sh <pkg>  # pre-push score estimate"
+echo ""
 echo "Report saved : $REPORT_DIR/"

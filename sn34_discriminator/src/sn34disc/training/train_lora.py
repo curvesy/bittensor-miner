@@ -263,14 +263,26 @@ class LoraDataset(Dataset):
 
 
 def default_image_path_roots() -> list[Path]:
-    """Candidate roots for rental/local manifest path remapping."""
+    """Candidate roots for rental/local manifest path remapping.
+
+    Resolution order (first existing match wins):
+      1. ``$SN34_DATA_ROOT`` and ``$SN34_DATA_ROOT/gasbench_cache``
+      2. ``$GASBENCH_CACHE`` / ``$SN34_GASBENCH_CACHE``
+      3. ``$DATA_DIR/gasbench_cache``
+      4. CWD, project root, project root parent
+      5. project_root/.local_data/sn34/gasbench_cache (laptop default)
+      6. ``$HOME/sn34_data/gasbench_cache`` (rent_box_setup.sh fallback)
+
+    ``SN34_DATA_ROOT`` is the 2026 single-source-of-truth env var: set it on the
+    rental box and every component (trainer, sweep, exporter, verifier) finds
+    the cache without further config.
+    """
     root = project_root()
-    roots: list[Path] = [
-        Path.cwd(),
-        root,
-        root.parent,
-        root / ".local_data" / "sn34" / "gasbench_cache",
-    ]
+    roots: list[Path] = []
+    sn34_data_root = os.environ.get("SN34_DATA_ROOT")
+    if sn34_data_root:
+        roots.append(Path(sn34_data_root))
+        roots.append(Path(sn34_data_root) / "gasbench_cache")
     for env_name in ("GASBENCH_CACHE", "SN34_GASBENCH_CACHE"):
         value = os.environ.get(env_name)
         if value:
@@ -278,6 +290,12 @@ def default_image_path_roots() -> list[Path]:
     data_dir = os.environ.get("DATA_DIR")
     if data_dir:
         roots.append(Path(data_dir) / "gasbench_cache")
+    roots.extend([
+        Path.cwd(),
+        root,
+        root.parent,
+        root / ".local_data" / "sn34" / "gasbench_cache",
+    ])
     # rent_box_setup.sh defaults to this when /data is not writable.
     roots.append(Path.home() / "sn34_data" / "gasbench_cache")
     deduped: list[Path] = []

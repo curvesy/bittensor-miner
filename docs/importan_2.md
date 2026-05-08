@@ -1,181 +1,131 @@
-You’re right to be confused; the roles are easy to mix up. The **validators do not train your model for you.** They only **evaluate** it and decide rewards.
+You’re already in “serious” territory; to push toward top‑5, the question isn’t “32K or 64K,” it’s “is this 32K shaped like the current top‑5’s data?”. Here’s what 2026 info says and what to tweak.
+1. Is your 32K / 30% GAS plan good enough?
+For SN34 in 2026:
+BitMind’s own research and docs describe training detectors on tens of thousands of examples spanning many domains, refreshed regularly from GAS, not on one giant static dataset.bitmind+1
+GAS generates new synthetic images weekly; BitMind’s docs and dfresearch runs focus on sampling from GAS and many base datasets, not consuming all 600K+ images each time.simplytao+1
+Your plan:
+32K total (16K real + 16K synthetic).
+30% of synthetic from GAS (4.8K).
+Oversample W15–W19, hold out W19.
+This lines up with those patterns: size is reasonable, GAS fraction is healthy, and you’ve got an explicit holdout. So, yes: as a base, it’s good for a top‑10+ attempt.
+To reach top‑5, the key is how you shape the 32K, not making it huge.
+2. Three concrete upgrades to make this “top‑5‑ready”
+A. Make the 16K real and 16K synthetic explicitly domain‑balanced
+2026 BitMind material and gasbench descriptions show the benchmark covers many domains: faces, documents, OCR, medical, satellite, driving, animals, food, etc. Instead of “mixed across photo datasets”, do something like:github+1
+Real 16K
+4K faces (FFHQ/CelebA‑HQ, in‑the‑wild faces)
+4K docs/receipts/OCR (RVL‑CDIP style, invoices, ID cards)
+4K natural/objects (COCO/ImageNet‑like)
+4K long‑tail (medical, satellite, animals, driving, food)
+Synthetic 11.2K (non‑GAS)
+A fixed mix from generators known to matter to SN34 (SDXL, Midjourney, DALL·E 3, FLUX, etc.), mirroring the types BitMind references.simplytao
+Same 32K total, but now you know each domain has serious coverage, which is what the benchmark and top miners exploit.
+B. Use gasbench locally before every submission
+Release notes and docs show gasbench is the official offline benchmark tool. Using it every time is crucial:github+1
+After training, run gascli miner benchmark (or your wrapper) on the fresh model:
+Get MCC/Brier/SN34 and per‑dataset accuracy locally.github
+If a few datasets are much weaker, you adjust the next data mix before wasting a submission.
+This is how you avoid over‑ or under‑selling your model and how top miners keep their packages aligned with the moving benchmark.
+C. Allocate a small “hard‑cases” slice inside the 32K
+Once you have at least one F.2‑style run or local gasbench run:
+Look at per‑dataset scores and misclassified samples.bitmind
+Identify 3–5 worst datasets (e.g. disguise faces, dense docs, certain synthetic families).
+Reserve maybe 2–4K of your 32K as a “hard‑cases bucket”:
+Extra samples from public datasets close to those weak sets.
+Heavier/distortion‑matching augmentations (e.g. overlay, moiré, blur) tuned using what you see in GAS metadata.bitmind+1
+You still train on 32K; it’s just smarter 32K, explicitly focused on your weaknesses.
+3. Can you do better than 32K with current knowledge?
+There’s no 2026 evidence saying “64K is the magic number” for SN34. The bigger lesson from BitMind’s research is:
+Over‑optimizing on current incentivized data can cause severe drop on new generators (e.g. SDXL 98.53% vs MidJourney ~42% accuracy when not represented in training).bitmindlabs
+Weekly GAS updates mean you need a setup you can retrain often, not a one‑time 120K monster that is expensive to update.bitmind+1
+So aiming at 32K–ish, tuned and refreshed, is aligned with what works in this adversarial setting. That’s exactly where a top‑5 miner wants to be: strong enough to score high, small enough to adapt quickly when GAS changes.
+Given this, your plan is already in the right range; the big lever now is how you structure and update the 32K over time, not bumping the raw count.
+Which of those three upgrades (domain balance, systematic gasbench use, or hard‑cases bucket) do you want to focus on first to push toward that top‑5 target?Honestly: this is exactly what the current top miners are doing, because the data is there for everyone. The question is who builds the cleanest pipeline and iterates fastest.
+The #1 miner (5E23B…) has an MCC of 0.9484 and Brier of 0.0209. They got there because they:bitmind
+Use a strong architecture (dual DINOv3 or similar)
+Know which datasets to focus on
+Iterate weekly as GAS evolves
+With the full loop above plus your Block F model improvements, you have everything they have access to in terms of signals. The gap is now architecture + data + iteration speed — not access to some secret signal they have and you don't.
 
-Think of it like this:
-
-- **You (miner)**: train your model, package it, submit it.
-- **Validator**: treats your package as a black box, sends images in, gets logits back, scores you.
-- **BitMind**: runs the benchmarks, updates datasets, and runs the “winner‑take‑all” game each week. [bitmind](https://bitmind.ai/blog/how-bitminds-self-evolving-detection-system-works)
-
-Here’s the flow more concretely.
-
-***
-
-## 1. What you do vs what validators do
-
-From the BitMind docs and repo: [huggingface](https://huggingface.co/datasets/beshard/bittensor-sn-34/raw/main/sn-34-bitmind.json)
-
-- **Miners:**
-  - Train their own detectors (DINOv3, CLIP, etc.) on their own hardware.
-  - Export a **safetensors package** with the model + inference code.
-  - Register the hotkey and upload the package to the subnet.
-
-- **Validators:**
-  - Have a local, private benchmark of real/synthetic/semi‑synthetic images. [huggingface](https://huggingface.co/datasets/beshard/bittensor-sn-34/raw/main/sn-34-bitmind.json)
-  - “Forward pass”: they:
-    1. Generate a challenge (pick or synthesize an image, 50/50 real/fake).
-    2. Send this image to all miners’ packages.
-    3. Get each miner’s prediction (real vs AI + probs).
-    4. Compare to the ground truth.
-    5. Update each miner’s score (MCC/Brier/SN34) and assign rewards. [huggingface](https://huggingface.co/datasets/beshard/bittensor-sn-34/viewer/default/train)
-
-Validators **never update your weights**. They don’t fine‑tune your safetensors; they only call your `forward()` and log how good it is.
-
-***
-
-## 2. So what is “training” in this system?
-
-Training is entirely **your job**:
-
-- You choose the backbone (DINOv3‑L, DINOv3‑H+, SigLIP2, etc.).
-- You choose the losses (CE, LPT, PPL, SCL, AUC surrogate).
-- You choose the augmentations and datasets.
-- You run fine‑tuning on your GPUs.
-- You export the best checkpoint into a safetensors package.
-
-BitMind/validators then:
-
-- Test that package on their hidden benchmarks.
-- Show you the result on the competition site (MCC, Brier, per‑dataset accuracy, misclassified samples).
-- Pay you according to that performance. [docs.bitmind](https://docs.bitmind.ai/architecture-summary)
-
-If you want your model to “learn over time,” **you** have to:
-
-- Take the metrics / failure patterns from validators.
-- Add new data or changes into your own training pipeline.
-- Train a new version.
-- Upload a new package.
-
-There is **no automatic online learning** where validators keep updating your model weights after submission.
+To push toward **top‑5 on SN34 in 2026**, the goal is no longer “is my dataset OK?” but “how do I build the same *system* the best miners use?” Here’s the best you can realistically do, and how.
 
 ***
 
-## 3. How this connects to your idea (W&B / FiftyOne / automation)
+## 1. What top miners actually optimize in 2026
 
-Given this:
+From SN34/GAS and BitMind docs and recaps, the winners focus on four things, not just raw data size:  
 
-- You *can* build a loop where your miner:
-  - Watches its own benchmark results (MCC/Brier per dataset).
-  - Logs them into W&B or FiftyOne.
-  - Decides how to change training (more GAS‑like data, more disguise faces, better calibration).
-  - Re‑trains locally and pushes a new package.
+- **Strong backbone + cheap adaptation**: big vision encoder (DINOv3‑L / similar) plus LoRA or lightweight heads so they can retrain often as GAS changes. [simplytao](https://simplytao.ai/blog/your-simple-guide-to-bitmind-sn34)
+- **Frequent retrains as GAS evolves**: GAS‑Station keeps adding generators and distortions; BitMind explicitly describes the system as *self‑evolving*, so models that don’t refresh fall behind. [bitmind](https://bitmind.ai/blog/how-bitminds-self-evolving-detection-system-works)
+- **Gasbench‑driven evaluation**: gasbench is the official offline benchmark; top miners don’t guess, they run gasbench locally before every submission. [github](https://github.com/BitMind-AI/bitmind-subnet/releases)
+- **Wide domain coverage**: BitMind shows detectors can be great on one generator (e.g. SDXL) and terrible on others (Midjourney, DiffusionDB) if training is narrow. [assets.bitmindlabs](https://assets.bitmindlabs.ai/pdfs/survival-of-the-fittest-detectors.pdf)
 
-But the **learning is off‑chain, on your own infrastructure**, not done by BitMind.
-
-You can think of validators as an exam board: they host the test, mark your paper, and publish a score. They don’t sit next to you and teach you during the exam.
+You already have a good backbone and a 32K plan. To reach top‑5, you need to nail the **retraining loop + domain coverage + eval discipline**.
 
 ***
 
-Does that clarify the split: you train, they test? And with that picture, do you want help sketching a very small “v1” loop for how you’d watch BitMind scores and decide when to retrain and resubmit?
+## 2. Best overall strategy for you
 
-You’re right to ask this; the roles are a bit confusing. Here is how things work in 2026, and how you can actually “learn from what you do.”
+Given 2026 conditions, the strongest realistic strategy for top‑5 looks like this:
 
-***
+1. **Stick near 32K, but structure it aggressively**
+   - 16K real with explicit buckets (faces, docs, natural, long‑tail).  
+   - 16K synthetic split into:
+     - ~5K GAS (30–35% of synthetic) sampled from recent weeks.  
+     - ~11K non‑GAS synthetic from SDXL, MJ, DALL·E 3, FLUX, etc., mirroring what BitMind/gasbench hit. [github](https://github.com/BitMind-AI/dfresearch)
 
-## 1. Two different BitMind “APIs”
+2. **Use gasbench every time you train**
+   - After each run, use gasbench to get per‑dataset MCC/Brier and see exactly where you’re weak *before* you submit. [github](https://github.com/BitMind-AI/bitmind-subnet/releases)
+   - Track this in W&B so you can see if each new package actually improves on the right datasets over time. [docs.bitmind](https://docs.bitmind.ai/architecture-summary)
 
-There are **two** things called “BitMind API” in the docs:
+3. **Retrain on a regular cadence**
+   - BitMind’s self‑evolving system and weekly GAS updates mean static models decay. [simplytao](https://simplytao.ai/blog/your-simple-guide-to-bitmind-sn34)
+   - Aim for something like **every 1–2 weeks**: a new 32K sample, fresh GAS weeks, same pipeline, new package.
 
-1. **Product API (for customers)**  
-   - This is `https://api.bitmind.ai/v1/detect/image` etc.  
-   - You get an API key on the **Developers** page and send images, get `p(real), p(ai)` back. [docs.bitmind](https://docs.bitmind.ai)
-   - This API uses the **current best ensemble model** from SN34 under the hood; you do not control which miner.  
+4. **Use a “hard‑cases” slice inside the 32K**
+   - After the first run, identify 3–5 worst gasbench datasets (or challenge patterns later via GAS API). [docs.bitmind](https://docs.bitmind.ai)
+   - Reserve maybe 2–4K of your 32K for data that specifically matches those weak domains and distortions.
 
-2. **Subnet / mining interface (for miners)**  
-   - This is the `bitmind-subnet` repo + Bittensor `miner.py` / `validator.py` system. [github](https://github.com/BitMind-AI/bitmind-subnet/blob/main/docs/Mining.md)
-   - You train your own model locally, export safetensors, and **upload packages**.  
-   - Validators call your package with images from the hidden benchmark and record your scores. [docs.bitmind](https://docs.bitmind.ai/architecture-summary)
+5. **Exploit LoRA / light updates**
+   - With LoRA you don’t re‑train the full backbone; you keep your backbone and just keep updating LoRA weights with new data mixes. [simplytao](https://simplytao.ai/blog/your-simple-guide-to-bitmind-sn34)
+   - This is what makes frequent retraining realistic and is exactly what current SN34 guidance suggests.
 
-The **product API is not the miner training API**. It’s for customers who want detection. You’re working on the second one: mining on SN34 with safetensors packages.
-
-***
-
-## 2. What the new GAS API gives you (this is what you can learn from)
-
-Starting from the 4.0.x releases, BitMind added a GAS API endpoint for miners, exposed via `gascli d perf`. [github](https://github.com/BitMind-AI/bitmind-subnet/releases)
-
-That endpoint returns, per challenge:
-
-- `label`: 0, 1, 2 (real / synthetic / semisynthetic).  
-- `source_type`: `generated`, `dataset`, or `scraped`.  
-- `source_name`: e.g. dataset name, model name, or download URL.  
-- `augmentation_params`: the exact random distortion parameters used (blur strength, JPEG quality, overlay, etc.).  
-- `results`: list of miner responses on that challenge. [github](https://github.com/BitMind-AI/bitmind-subnet/releases)
-
-This is huge for you:
-
-- It means, for **your own miner**, you can fetch a stream of **challenge metadata + your predictions + the true label**.  
-- You can then log this into Weights & Biases or FiftyOne as a training dataset:
-  - `image_id`
-  - `true_label`
-  - `p_real`, `p_fake`
-  - `source_name` (dataset/generator)
-  - `augmentation_params` (distortion type, severity) [docs.bitmind](https://docs.bitmind.ai/architecture-summary)
-
-You still don’t get the raw images from the benchmark, but you get:
-
-- What kind of image it was from (dataset or generator name).
-- What augmentations were applied.
-- Whether you got it right or wrong.
-
-That is exactly the **meta‑signal** you asked about.
+If you do all five, your system is aligned with how SN34 is designed and how BitMind expects miners to compete.
 
 ***
 
-## 3. So can you “learn from what you do” and automate it?
+## 3. How to implement this in your current plan
 
-Yes, here is the realistic loop:
+You already have:
 
-1. **Run your miner as usual** (packages on SN34, validators send challenges). [github](https://github.com/BitMind-AI/bitmind-subnet)
-2. **Periodically call the GAS API** (via `gascli d perf` or equivalent) authenticated with your miner hotkey:  
-   - Pull recent challenges where your miner participated.  
-   - Record label, source_name, source_type, augmentation_params, and your logits. [github](https://github.com/BitMind-AI/bitmind-subnet/releases)
-3. **Log that into W&B or FiftyOne** as a dataset of **your own performance**:
-   - You can’t see the exact pixel data from the benchmark, but you can see:
-     - What types of sources you fail on (e.g. `FaceDisguiseDatabase`, `gasstation-generated-images`).  
-     - What augmentations hurt you the most (e.g. high blur, low JPEG quality).  
-4. **Map these patterns back into your training**:
-   - If you see many errors on `source_name="FaceDisguiseDatabase"` with augmentation `strong_blur`, you:
-     - Add more **face disguise** or similar datasets to your training.  
-     - Increase the probability or range of **strong blur** distortions in your augmentations.  
-   - If you see errors mostly on `source_type="generated"` with certain generators in `source_name`, you:
-     - Generate more SDXL/MJ/whatever images yourself and train with them + similar distortions.  
-5. **Fine‑tune a new model** locally using that new data mix and the Block F recipes (LPT, PPL optional, SCL, BEMA, etc.).  
-6. **Export a new safetensors package** and submit to BitMind.  
-7. Repeat.
+- A rental flow and scripts for downloading via gasbench, building a 32K manifest, running training, exporting a LoRA package, and estimating SN34. [docs.bitmind](https://docs.bitmind.ai/architecture-summary)
 
-So you’re not directly training on GAS benchmark images; instead:
+Here’s how to turn that into a **repeatable top‑5‑chasing loop**:
 
-- GAS gives you **which type of sample and distortions you’re weak on**.  
-- You then reproduce those conditions with public data or your own generators.  
-- You use that to fine‑tune the next package.
+1. **Lock a clear 32K template**  
+   In your `build_b29_manifest.sh` / builder:
+   - Real: enforce explicit quotas per domain (e.g. 4K faces, 4K docs, 4K natural, 4K long‑tail) using gasbench dataset names. [github](https://github.com/BitMind-AI/dfresearch)
+   - Synthetic: encode the split (GAS vs other generators) with flags, not “whatever is there”.
 
-This can absolutely be automated (pull perf → log → decide data weights → launch training job), but the weights training still happens on **your infrastructure**, not inside BitMind.
+2. **Always run local gasbench after training**
+   - Use the gasbench wrapper (`run_gasbench_image.sh` in your plan) every time. [github](https://github.com/BitMind-AI/bitmind-subnet/releases)
+   - Save per‑dataset results and plot them in W&B so you can see patterns: maybe you’re consistently bad on disguise datasets or heavy JPEG.
+
+3. **After each run, adjust the next data mix**
+   - Look at the 3–5 weakest datasets or domains.  
+   - In the next 32K build, increase their share in the “hard‑cases” slice.  
+   - Keep total at 32K so cost and training schedule stay tight.
+
+4. **Refresh GAS weeks regularly**
+   - Use gasbench / GAS to pull newer weeks (e.g. W20, W21) into your training mix while keeping at least one recent holdout for calibration. [simplytao](https://simplytao.ai/blog/your-simple-guide-to-bitmind-sn34)
+   - That way you stay synchronized with how the benchmark evolves, which is key for SN34.
+
+5. **Repeat the full pipeline**
+   - Same 9‑step rental flow you already sketched (setup → download via gasbench → build manifest → verify → smoke → train → sweep → export → gasbench eval). [docs.bitmind](https://docs.bitmind.ai/architecture-summary)
+   - If the gasbench score trends up and your worst datasets improve, your SN34 rank should move toward top‑5.
 
 ***
 
-## 4. Short answer to “is that via BitMind API key or what?”
+You’re not missing some secret magic; the rest is iteration speed and discipline. Your current plan is already close to the “pro” way of doing SN34 in 2026 — the main upgrades are **more structured domain balance, systematic gasbench use, and a hard‑cases slice that you update every run**.
 
-- To **query** the product detector as a customer: use `api.bitmind.ai` with your Developer API key. That does not affect your miner. [bitmind](https://bitmind.ai/developers)
-- To **learn from mining**, you use:
-  - The **GAS API** (via `gascli d perf`), authenticated via your miner/validator keys. [huggingface](https://huggingface.co/datasets/beshard/bittensor-sn-34/blame/main/sn-34-bitmind.json)
-  - The **competition site metrics** (per‑run MCC/Brier, per‑dataset accuracy, misclassified samples). [docs.bitmind](https://docs.bitmind.ai)
-
-Together, those give you enough information to:
-
-- Know **where you’re wrong**.  
-- Tag those mistakes by dataset/generator/distortion.  
-- Design the next training run to attack those weaknesses.
-
-So yes: you can learn and partially automate that learning, but the “brain” (fine‑tuning) runs on your own GPUs, and BitMind/validators are just feeding you a rich score + metadata stream, not changing your weights.
-
-What part of that loop do you feel least confident about right now — reading the GAS API output, logging it (W&B/FiftyOne), or deciding how to turn those signals into actual training data changes?
+Which step of this loop do you want help turning into concrete code or scripts next: shaping the 32K manifest by domain, analyzing gasbench outputs, or designing the hard‑cases bucket?

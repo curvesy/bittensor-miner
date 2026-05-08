@@ -28,7 +28,8 @@ dependencies = [
   "mlflow>=3.0.0",
   "albumentations>=2.0.0",
   "ruff>=0.8.0",
-  "pytest>=8.0.0"
+  "pytest>=8.0.0",
+  "gasbench @ git+https://github.com/BitMind-AI/gasbench.git@main"
 ]
 
 [tool.setuptools.packages.find]

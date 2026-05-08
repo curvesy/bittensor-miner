@@ -75,8 +75,13 @@ def _resolve_gas_week(row: dict[str, object] | pd.Series, dataset: str) -> str:
     iso_week = _safe_bucket(row.get("gasstation_iso_week"), fallback="")
     if iso_week:
         return iso_week
-    # Fall back to upload_iso_week / generated_iso_week if present
-    for fallback_col in ("upload_iso_week", "generated_iso_week", "iso_week"):
+    # Fall back across the column names used by GASBench and our manifests.
+    for fallback_col in (
+        "gasstation_week",
+        "upload_iso_week",
+        "generated_iso_week",
+        "iso_week",
+    ):
         v = _safe_bucket(row.get(fallback_col), fallback="")
         if v:
             return v

@@ -33,7 +33,7 @@ NUM_WORKERS="${NUM_WORKERS:-0}"
 SMOKE_RES="${SMOKE_RES:-288,384}"
 
 echo "======================================================================"
-echo "  F.2 SMOKE CHAIN — train -> sweep -> selected export -> preflight"
+echo "  F.2 SMOKE CHAIN — verify -> train -> sweep -> selected export -> preflight"
 echo "======================================================================"
 echo "run_name     : $RUN_NAME"
 echo "run_dir      : $RUN_DIR"
@@ -43,6 +43,20 @@ echo "num_workers  : $NUM_WORKERS"
 echo "resolutions  : $SMOKE_RES"
 echo "date         : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo ""
+
+# ── 0. Preflight: verify manifest paths exist on this box ─────────────────
+if [ "${SKIP_VERIFY:-0}" != "1" ]; then
+    echo "----------------------------------------------------------------------"
+    echo "  [0/4] VERIFY — every sampled manifest path exists on disk"
+    echo "----------------------------------------------------------------------"
+    SAMPLE_SIZE="${VERIFY_SAMPLE_SIZE:-200}" \
+        bash "$PROJECT_DIR/scripts/verify_b29_data.sh" || {
+        echo "FATAL: B.2.9 manifest verification failed — refusing to start training" >&2
+        echo "       Run scripts/download_data_on_rental.sh and/or" >&2
+        echo "       scripts/build_b29_manifest.sh, then retry." >&2
+        exit 5
+    }
+fi
 
 # ── 1. Train (1 epoch, tiny batch) ────────────────────────────────────────
 echo "----------------------------------------------------------------------"
