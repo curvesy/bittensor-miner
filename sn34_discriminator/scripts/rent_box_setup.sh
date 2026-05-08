@@ -138,14 +138,20 @@ uv pip install \
     --index-url "https://download.pytorch.org/whl/${TORCH_CUDA_TAG}" \
     2>&1 | tee -a "$SETUP_LOG"
 
-# Project package (editable — pulls all deps from pyproject.toml)
+# Project package (editable — pulls all training deps from pyproject.toml)
 uv pip install -e "$PROJECT_DIR" 2>&1 | tee -a "$SETUP_LOG"
+
+# GASBench is an evaluation/data tool, not part of the training stack. Install
+# it without dependencies so its pinned torchvision does not downgrade/conflict
+# with the modern torch/torchvision stack used for F.2 training.
+GASBENCH_SPEC="${GASBENCH_SPEC:-git+https://github.com/BitMind-AI/gasbench.git@main}"
+uv pip install --no-deps "$GASBENCH_SPEC" 2>&1 | tee -a "$SETUP_LOG"
 
 # Freeze exact versions for reproducibility
 uv pip freeze > "$REPORT_DIR/rental_pip_freeze.txt"
 echo "pip freeze saved to $REPORT_DIR/rental_pip_freeze.txt" | tee -a "$SETUP_LOG"
 
-# Quick import sanity (incl. gasbench, which is now a transitive dep)
+# Quick import sanity (incl. gasbench, installed separately with --no-deps)
 python -c "
 import torch, transformers, peft, accelerate, safetensors, albumentations, gasbench
 print(f'torch         {torch.__version__}  CUDA={torch.cuda.is_available()}')

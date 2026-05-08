@@ -2,7 +2,7 @@
 # Download all image data needed for F.2 training onto the rental box.
 #
 # 2026 best-practice flow:
-#   1. install gasbench (already brought in transitively by `pip install -e .`)
+#   1. install gasbench (rent_box_setup.sh installs it separately with --no-deps)
 #   2. run gasbench download --full to populate the static datasets
 #   3. refresh gasstation slice to current week (--num-weeks 8 covers ~2 months)
 #   4. print summary
@@ -80,8 +80,8 @@ echo ""
 
 if ! python -m gasbench.cli --version >/dev/null 2>&1; then
     echo "ERROR: gasbench Python module/CLI not importable." >&2
-    echo "Run rent_box_setup.sh first (it pip-installs the project, which pulls" >&2
-    echo "gasbench transitively from BitMind-AI/gasbench)." >&2
+    echo "Run rent_box_setup.sh first (it installs GASBench separately with --no-deps" >&2
+    echo "so GASBench's pinned torchvision does not conflict with F.2 training)." >&2
     exit 3
 fi
 
