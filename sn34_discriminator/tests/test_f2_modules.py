@@ -236,6 +236,18 @@ def test_resolve_lora_target_modules_explicit_missing_raises():
         resolve_lora_target_modules(model, ["query"])
 
 
+def test_resolve_image_path_remaps_local_data_cache(tmp_path):
+    from sn34disc.training.train_lora import resolve_image_path
+
+    cache = tmp_path / "gasbench_cache"
+    target = cache / "datasets" / "journeydb" / "samples" / "img_000073.jpg"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"x")
+
+    value = "missing_repo/.local_data/sn34/gasbench_cache/datasets/journeydb/samples/img_000073.jpg"
+    assert resolve_image_path(value, [cache]) == target
+
+
 # ── AuxFFN identity-at-init ──────────────────────────────────────────────────
 
 def test_aux_ffn_identity_at_init():

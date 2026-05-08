@@ -34,6 +34,7 @@ import random
 import time
 from pathlib import Path
 from typing import Any
+import os
 
 import numpy as np
 import pandas as pd
@@ -232,17 +233,19 @@ class LoraDataset(Dataset):
         df: pd.DataFrame,
         augment_config: HierarchicalAugmentConfig | None = None,
         dcpt_config: HierarchicalAugmentConfig | None = None,
+        path_roots: list[Path] | None = None,
     ):
         self.df = df.reset_index(drop=True)
         self.augment_config = augment_config
         self.dcpt_config = dcpt_config
+        self.path_roots = path_roots or default_image_path_roots()
 
     def __len__(self) -> int:
         return len(self.df)
 
     def __getitem__(self, idx: int) -> dict[str, Any]:
         row = self.df.iloc[idx]
-        clean = Image.open(row["local_path"]).convert("RGB")
+        clean = Image.open(resolve_image_path(str(row["local_path"]), self.path_roots)).convert("RGB")
         image = clean
         if self.augment_config is not None and self.augment_config.level != "off":
             image = apply_hierarchical_augmentation(image, self.augment_config, sample_seed=idx)
@@ -257,6 +260,90 @@ class LoraDataset(Dataset):
             "media_type": str(row["media_type"]),
             "sample_id": str(row["sample_id"]),
         }
+
+
+def default_image_path_roots() -> list[Path]:
+    """Candidate roots for rental/local manifest path remapping."""
+    root = project_root()
+    roots: list[Path] = [
+        Path.cwd(),
+        root,
+        root.parent,
+        root / ".local_data" / "sn34" / "gasbench_cache",
+    ]
+    for env_name in ("GASBENCH_CACHE", "SN34_GASBENCH_CACHE"):
+        value = os.environ.get(env_name)
+        if value:
+            roots.append(Path(value))
+    data_dir = os.environ.get("DATA_DIR")
+    if data_dir:
+        roots.append(Path(data_dir) / "gasbench_cache")
+    # rent_box_setup.sh defaults to this when /data is not writable.
+    roots.append(Path.home() / "sn34_data" / "gasbench_cache")
+    deduped: list[Path] = []
+    seen: set[str] = set()
+    for root_candidate in roots:
+        key = str(root_candidate)
+        if key not in seen:
+            deduped.append(root_candidate)
+            seen.add(key)
+    return deduped
+
+
+def resolve_image_path(value: str, roots: list[Path] | None = None) -> Path:
+    path = Path(value)
+    if path.exists():
+        return path
+    roots = roots or default_image_path_roots()
+    candidates: list[Path] = []
+    if path.is_absolute():
+        candidates.append(path)
+    else:
+        candidates.extend(root / path for root in roots)
+
+    marker = ".local_data/sn34/gasbench_cache/"
+    if marker in value:
+        suffix = value.split(marker, 1)[1]
+        candidates.extend(root / suffix for root in roots)
+
+    marker = "gasbench_cache/"
+    if marker in value:
+        suffix = value.split(marker, 1)[1]
+        candidates.extend(root / suffix for root in roots)
+
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    raise FileNotFoundError(
+        f"image not found: {value}. Tried {len(candidates)} candidate path(s). "
+        "Sync the gasbench image cache to this rental box or rebuild the manifest "
+        "with rental-local paths."
+    )
+
+
+def assert_manifest_paths_exist(df: pd.DataFrame, *, sample_size: int = 512) -> dict[str, Any]:
+    if "local_path" not in df.columns:
+        raise ValueError("manifest must contain local_path")
+    sample = df["local_path"].dropna().astype(str).head(sample_size).tolist()
+    missing: list[str] = []
+    roots = default_image_path_roots()
+    for value in sample:
+        try:
+            resolve_image_path(value, roots)
+        except FileNotFoundError:
+            missing.append(value)
+            if len(missing) >= 10:
+                break
+    if missing:
+        roots_text = "\n  - ".join(str(root) for root in roots)
+        raise FileNotFoundError(
+            "manifest image files are missing on this machine. First missing paths:\n  - "
+            + "\n  - ".join(missing)
+            + "\nCandidate roots checked:\n  - "
+            + roots_text
+            + "\nFix: rsync the gasbench_cache directory or rebuild B.2.9 on this rental box."
+        )
+    return {"checked": len(sample), "path_roots": [str(root) for root in roots]}
 
 
 def _preprocess(img: Image.Image, res: int) -> torch.Tensor:
@@ -599,6 +686,11 @@ def train(
     df = pd.read_parquet(manifest_path)
     train_df = df[df["split"] == "train"].copy()
     val_df   = df[df["split"] == "val"].copy()
+    path_check = assert_manifest_paths_exist(train_df)
+    print(
+        "[train_lora] manifest path check: "
+        f"checked={path_check['checked']} roots={path_check['path_roots']}"
+    )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     pin_memory = device.type == "cuda"
