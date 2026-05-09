@@ -11,6 +11,7 @@
 #   bash scripts/train_image.sh                          # default F.2 hard-mode run
 #   bash scripts/train_image.sh f2_r32_bs48 --batch-size 48
 #   bash scripts/train_image.sh f2_r64 --lora-r 64 --lora-alpha 128
+#   bash scripts/train_image.sh f2_r32 --resume
 #   bash scripts/train_image.sh f2_lite --sampler none --swa-epochs 0   # opt out
 #
 # Defaults are F.2 hard mode (A6000 48GB profile):
@@ -92,6 +93,26 @@ MANIFEST_SHA="$(sha256sum "$MANIFEST" | cut -d' ' -f1)"
 echo "manifest_sha256: $MANIFEST_SHA"
 echo ""
 
+RESUME_ARGS=()
+if [ -f "$OUTPUT_DIR/resume_state.pt" ]; then
+    case " $* " in
+        *" --no-resume "*) ;;
+        *" --resume "*) ;;
+        *)
+            RESUME_ARGS+=(--resume)
+            echo "resume_state : found $OUTPUT_DIR/resume_state.pt"
+            echo "              auto-resuming; pass --no-resume to force a clean restart"
+            ;;
+    esac
+fi
+
+FILTERED_ARGS=()
+for arg in "$@"; do
+    if [ "$arg" != "--no-resume" ]; then
+        FILTERED_ARGS+=("$arg")
+    fi
+done
+
 # VRAM sanity. F.2 wants ≥40GB free for batch=32 at dynamic res {288,384,448}.
 FREE_MB="$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1 | tr -d ' ')"
 if [ -n "${FREE_MB:-}" ] && [ "$FREE_MB" -lt 40000 ]; then
@@ -150,7 +171,8 @@ python -m sn34disc.training.train_lora \
     --swa-epochs         2 \
     --skip-train-eval \
     --enable-mlflow \
-    "$@"
+    "${RESUME_ARGS[@]}" \
+    "${FILTERED_ARGS[@]}"
 
 echo ""
 echo "=== Training complete ==="

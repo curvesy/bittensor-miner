@@ -30,11 +30,11 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import random
 import time
 from pathlib import Path
 from typing import Any
-import os
 
 import numpy as np
 import pandas as pd
@@ -595,6 +595,172 @@ def save_lora_checkpoint(backbone: nn.Module, head: MACHead, path: Path) -> None
     save_file(state, str(path))
 
 
+RESUME_STATE_FILENAME = "resume_state.pt"
+
+
+def _module_cpu_state(module: nn.Module | None) -> dict[str, torch.Tensor] | None:
+    if module is None:
+        return None
+    return {k: v.detach().cpu() for k, v in module.state_dict().items()}
+
+
+def _trainable_named_param_state(module: nn.Module) -> dict[str, torch.Tensor]:
+    return {
+        name: param.detach().cpu()
+        for name, param in module.named_parameters()
+        if param.requires_grad
+    }
+
+
+def _load_trainable_named_param_state(module: nn.Module, state: dict[str, torch.Tensor]) -> None:
+    params = dict(module.named_parameters())
+    missing = sorted(set(state) - set(params))
+    if missing:
+        raise ValueError(f"resume contains unknown trainable parameter(s): {missing[:10]}")
+    for name, value in state.items():
+        params[name].data.copy_(value.to(device=params[name].device, dtype=params[name].dtype))
+
+
+def _module_list_cpu_state(modules: list[nn.Module]) -> list[dict[str, torch.Tensor]]:
+    return [{k: v.detach().cpu() for k, v in module.state_dict().items()} for module in modules]
+
+
+def _to_cpu_state(value: Any) -> Any:
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu()
+    if isinstance(value, dict):
+        return {k: _to_cpu_state(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_to_cpu_state(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_to_cpu_state(v) for v in value)
+    return value
+
+
+def _move_optimizer_state_to_device(optimizer: torch.optim.Optimizer, device: torch.device) -> None:
+    for state in optimizer.state.values():
+        for key, value in list(state.items()):
+            if isinstance(value, torch.Tensor):
+                state[key] = value.to(device)
+
+
+def _rng_state() -> dict[str, Any]:
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+    }
+    if torch.cuda.is_available():
+        state["cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def _restore_rng_state(state: dict[str, Any] | None) -> None:
+    if not state:
+        return
+    if "python" in state:
+        random.setstate(state["python"])
+    if "numpy" in state:
+        np.random.set_state(state["numpy"])
+    if "torch" in state:
+        torch.set_rng_state(state["torch"])
+    if torch.cuda.is_available() and "cuda" in state:
+        torch.cuda.set_rng_state_all(state["cuda"])
+
+
+def save_resume_state(
+    path: Path,
+    *,
+    epoch: int,
+    manifest_path: Path,
+    manifest_sha256: str,
+    backbone: nn.Module,
+    head: nn.Module,
+    aux_heads: list[nn.Module],
+    aux_ffn: nn.Module | None,
+    patch_projector: nn.Module | None,
+    scl_projector: nn.Module | None,
+    optimizer: torch.optim.Optimizer,
+    scheduler: torch.optim.lr_scheduler.LRScheduler,
+    history: list[dict[str, Any]],
+    best_val_sn34: float,
+    best_cal_sn34: float,
+    best_calibrated_calibrator: dict[str, Any],
+    ema_state: dict[str, torch.Tensor],
+    ema_n: int,
+    bema_tracker: BEMATracker | None,
+    swa_tracker: SWATracker | None,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {
+        "format_version": 1,
+        "epoch_completed": int(epoch),
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": str(manifest_sha256),
+        "backbone_trainable": _trainable_named_param_state(backbone),
+        "head": _module_cpu_state(head),
+        "aux_heads": _module_list_cpu_state(aux_heads),
+        "aux_ffn": _module_cpu_state(aux_ffn),
+        "patch_projector": _module_cpu_state(patch_projector),
+        "scl_projector": _module_cpu_state(scl_projector),
+        "optimizer": _to_cpu_state(optimizer.state_dict()),
+        "scheduler": scheduler.state_dict(),
+        "history": history,
+        "best_val_sn34": float(best_val_sn34),
+        "best_cal_sn34": float(best_cal_sn34),
+        "best_calibrated_calibrator": best_calibrated_calibrator,
+        "ema_state": _to_cpu_state(ema_state),
+        "ema_n": int(ema_n),
+        "bema_tracker": None if bema_tracker is None else bema_tracker.state_dict(),
+        "swa_tracker": None if swa_tracker is None else swa_tracker.state_dict(),
+        "rng": _rng_state(),
+        "saved_at_unix": time.time(),
+    }
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(state, tmp)
+    tmp.replace(path)
+
+
+def load_resume_state(
+    path: Path,
+    *,
+    device: torch.device,
+    backbone: nn.Module,
+    head: nn.Module,
+    aux_heads: list[nn.Module],
+    aux_ffn: nn.Module | None,
+    patch_projector: nn.Module | None,
+    scl_projector: nn.Module | None,
+    optimizer: torch.optim.Optimizer,
+    scheduler: torch.optim.lr_scheduler.LRScheduler,
+    bema_tracker: BEMATracker | None,
+    swa_tracker: SWATracker | None,
+) -> dict[str, Any]:
+    state = torch.load(path, map_location="cpu", weights_only=False)
+    _load_trainable_named_param_state(backbone, state["backbone_trainable"])
+    head.load_state_dict(state["head"], strict=True)
+    aux_states = state.get("aux_heads", [])
+    if len(aux_states) != len(aux_heads):
+        raise ValueError(f"resume aux_heads mismatch: state={len(aux_states)} current={len(aux_heads)}")
+    for module, module_state in zip(aux_heads, aux_states, strict=True):
+        module.load_state_dict(module_state, strict=True)
+    if aux_ffn is not None and state.get("aux_ffn") is not None:
+        aux_ffn.load_state_dict(state["aux_ffn"], strict=True)
+    if patch_projector is not None and state.get("patch_projector") is not None:
+        patch_projector.load_state_dict(state["patch_projector"], strict=True)
+    if scl_projector is not None and state.get("scl_projector") is not None:
+        scl_projector.load_state_dict(state["scl_projector"], strict=True)
+    optimizer.load_state_dict(state["optimizer"])
+    _move_optimizer_state_to_device(optimizer, device)
+    scheduler.load_state_dict(state["scheduler"])
+    if bema_tracker is not None and state.get("bema_tracker") is not None:
+        bema_tracker.load_state_dict(state["bema_tracker"])
+    if swa_tracker is not None and state.get("swa_tracker") is not None:
+        swa_tracker.load_state_dict(state["swa_tracker"])
+    _restore_rng_state(state.get("rng"))
+    return state
+
+
 # ── MLflow helpers ────────────────────────────────────────────────────────────
 
 def _mlflow_start(enabled: bool, output_dir: Path, params: dict[str, Any]) -> Any:
@@ -694,6 +860,8 @@ def train(
     enable_mlflow: bool = False,
     allow_deprecated_manifest: bool = False,
     skip_train_eval: bool = True,
+    resume: bool = False,
+    resume_path: Path | None = None,
 ) -> dict[str, Any]:
     # TF32: Ampere+ gets 10-30% faster matmuls with negligible precision loss
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -701,6 +869,7 @@ def train(
 
     det_cfg = configure_determinism(seed, strict=True)
     manifest_policy = validate_training_manifest(manifest_path, allow_deprecated=allow_deprecated_manifest)
+    current_manifest_sha256 = manifest_hash(manifest_path)
     df = pd.read_parquet(manifest_path)
     train_df = df[df["split"] == "train"].copy()
     val_df   = df[df["split"] == "val"].copy()
@@ -870,6 +1039,7 @@ def train(
     best_cal_sn34 = -1.0
     best_calibrated_ckpt = output_dir / "best_calibrated_lora.safetensors"
     best_calibrated_calibrator: dict[str, Any] = {}
+    resume_state_path = resume_path or (output_dir / RESUME_STATE_FILENAME)
 
     # Stratified deterministic cal/held split of val set for per-epoch calibrated SN34 tracking.
     # Same seed as sweep_resolutions default so the two agree.
@@ -884,9 +1054,49 @@ def train(
 
     history: list[dict[str, Any]] = []
     t_train_start = time.time()
+    start_epoch = 1
+
+    if resume:
+        if not resume_state_path.exists():
+            raise FileNotFoundError(f"--resume requested but resume state is missing: {resume_state_path}")
+        resume_state = load_resume_state(
+            resume_state_path,
+            device=device,
+            backbone=backbone,
+            head=head,
+            aux_heads=aux_heads,
+            aux_ffn=aux_ffn,
+            patch_projector=patch_projector,
+            scl_projector=scl_projector,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            bema_tracker=bema_tracker,
+            swa_tracker=swa_tracker,
+        )
+        start_epoch = int(resume_state.get("epoch_completed", 0)) + 1
+        history = list(resume_state.get("history", []))
+        best_val_sn34 = float(resume_state.get("best_val_sn34", best_val_sn34))
+        best_cal_sn34 = float(resume_state.get("best_cal_sn34", best_cal_sn34))
+        resume_manifest_sha = str(resume_state.get("manifest_sha256", ""))
+        if resume_manifest_sha and resume_manifest_sha != current_manifest_sha256:
+            raise ValueError(
+                "resume_state.pt was created with a different manifest. "
+                f"resume={resume_manifest_sha} current={current_manifest_sha256}. "
+                "Rebuild/copy the same B.2.9 manifest or start a clean run with --no-resume."
+            )
+        best_calibrated_calibrator = dict(resume_state.get("best_calibrated_calibrator", {}))
+        ema_state = dict(resume_state.get("ema_state", {}))
+        ema_n = int(resume_state.get("ema_n", ema_n))
+        print(
+            f"[train_lora] RESUME loaded {resume_state_path} "
+            f"(completed_epoch={start_epoch - 1}, next_epoch={start_epoch}, "
+            f"best_sn34={best_val_sn34:.4f}, best_cal_sn34={best_cal_sn34:.4f})"
+        )
+        if start_epoch > epochs:
+            print(f"[train_lora] resume already completed epochs={epochs}; writing report only.")
 
     try:
-        for epoch in range(1, epochs + 1):
+        for epoch in range(start_epoch, epochs + 1):
             backbone.train()
             head.train()
             for ah in aux_heads:
@@ -1092,6 +1302,30 @@ def train(
                 write_json(output_dir / "best_calibrated_calibrator.json", best_calibrated_calibrator)
                 print(f"  -> new best cal'd sn34={best_cal_sn34:.4f}, saved {best_calibrated_ckpt.name}")
 
+            save_resume_state(
+                resume_state_path,
+                epoch=epoch,
+                manifest_path=manifest_path,
+                manifest_sha256=current_manifest_sha256,
+                backbone=backbone,
+                head=head,
+                aux_heads=aux_heads,
+                aux_ffn=aux_ffn,
+                patch_projector=patch_projector,
+                scl_projector=scl_projector,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                history=history,
+                best_val_sn34=best_val_sn34,
+                best_cal_sn34=best_cal_sn34,
+                best_calibrated_calibrator=best_calibrated_calibrator,
+                ema_state=ema_state,
+                ema_n=ema_n,
+                bema_tracker=bema_tracker,
+                swa_tracker=swa_tracker,
+            )
+            print(f"  -> resume state saved: {resume_state_path.name} (epoch={epoch})")
+
     except Exception:
         if mlflow_state is not None:
             mlflow_state.end_run(status="FAILED")
@@ -1119,7 +1353,7 @@ def train(
     report = {
         "status": "pass",
         "manifest_path": str(manifest_path),
-        "manifest_sha256": manifest_hash(manifest_path),
+        "manifest_sha256": current_manifest_sha256,
         "manifest_policy": manifest_policy,
         "model_id": model_id,
         "hidden_size": hidden,
@@ -1170,6 +1404,8 @@ def train(
         "sampler_summary": sampler_summary,
         "total_time_s": round(total_time, 1),
         "history": history,
+        "resume_state": str(resume_state_path) if resume_state_path.exists() else None,
+        "resumed": bool(resume),
         "determinism": determinism_report(det_cfg),
     }
     write_json(output_dir / "train_report.json", report)
@@ -1245,6 +1481,10 @@ def main() -> int:
     p.add_argument("--enable-mlflow", action="store_true")
     p.add_argument("--allow-deprecated-manifest", action="store_true")
     p.add_argument("--skip-train-eval", action="store_true", default=True)
+    p.add_argument("--resume", action="store_true",
+                   help="Resume from <output-dir>/resume_state.pt (or --resume-path).")
+    p.add_argument("--resume-path", type=Path, default=None,
+                   help="Explicit resume_state.pt path. Defaults to <output-dir>/resume_state.pt.")
     args = p.parse_args()
 
     report = train(
@@ -1300,6 +1540,8 @@ def main() -> int:
         enable_mlflow=args.enable_mlflow,
         allow_deprecated_manifest=args.allow_deprecated_manifest,
         skip_train_eval=args.skip_train_eval,
+        resume=args.resume,
+        resume_path=args.resume_path,
     )
     print(f"[train_lora] done.  best_val_sn34={report['best_val_sn34']:.4f}")
     print(f"[train_lora] report: {args.output_dir / 'train_report.json'}")

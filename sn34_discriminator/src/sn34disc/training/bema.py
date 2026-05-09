@@ -73,6 +73,28 @@ class BEMATracker:
             self.ema[key] = ema_new
             self.bema[key] = ema_new + alpha_t * (theta_t - ref0)
 
+    def state_dict(self) -> dict[str, object]:
+        return {
+            "rho": self.rho,
+            "gamma": self.gamma,
+            "eta": self.eta,
+            "kappa": self.kappa,
+            "theta_zero": self.theta_zero,
+            "ema": self.ema,
+            "bema": self.bema,
+            "t": self.t,
+        }
+
+    def load_state_dict(self, state: dict[str, object]) -> None:
+        self.rho = float(state.get("rho", self.rho))
+        self.gamma = float(state.get("gamma", self.gamma))
+        self.eta = float(state.get("eta", self.eta))
+        self.kappa = float(state.get("kappa", self.kappa))
+        self.theta_zero = dict(state.get("theta_zero", {}))  # type: ignore[arg-type]
+        self.ema = dict(state.get("ema", {}))  # type: ignore[arg-type]
+        self.bema = dict(state.get("bema", {}))  # type: ignore[arg-type]
+        self.t = int(state.get("t", 0))
+
 
 class SWATracker:
     """Equal-weighted (uniform) parameter average — Stochastic Weight Averaging."""
@@ -90,3 +112,10 @@ class SWATracker:
                 self.state[key] = theta_t.clone()
             else:
                 self.state[key] = (1.0 - w_new) * self.state[key] + w_new * theta_t
+
+    def state_dict(self) -> dict[str, object]:
+        return {"state": self.state, "n": self.n}
+
+    def load_state_dict(self, state: dict[str, object]) -> None:
+        self.state = dict(state.get("state", {}))  # type: ignore[arg-type]
+        self.n = int(state.get("n", 0))
