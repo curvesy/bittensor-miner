@@ -152,6 +152,7 @@ uv pip install --no-deps "$GASBENCH_SPEC" 2>&1 | tee -a "$SETUP_LOG"
 GASBENCH_RUNTIME_DEPS=(
     "decord>=0.6.0"
     "modelscope>=1.24.0"
+    "onnxruntime>=1.23.0"
     "opencv-python-headless>=4.10.0"
     "soundfile>=0.13.0"
     "librosa>=0.11.0"
@@ -164,13 +165,14 @@ echo "pip freeze saved to $REPORT_DIR/rental_pip_freeze.txt" | tee -a "$SETUP_LO
 
 # Quick import sanity (incl. gasbench, installed separately with --no-deps)
 python -c "
-import torch, transformers, peft, accelerate, safetensors, albumentations, gasbench
+import torch, transformers, peft, accelerate, safetensors, albumentations, gasbench, onnxruntime
 print(f'torch         {torch.__version__}  CUDA={torch.cuda.is_available()}')
 print(f'transformers  {transformers.__version__}')
 print(f'peft          {peft.__version__}')
 print(f'accelerate    {accelerate.__version__}')
 print(f'albumentations {albumentations.__version__}')
 print(f'gasbench      {getattr(gasbench, \"__version__\", \"installed\")}')
+print(f'onnxruntime   {onnxruntime.__version__}')
 " | tee -a "$SETUP_LOG"
 
 # Verify gasbench module/CLI. Use `python -m` instead of relying on a console
