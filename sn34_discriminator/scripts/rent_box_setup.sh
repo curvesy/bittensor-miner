@@ -262,7 +262,11 @@ echo "HF_HUB_CACHE=$HF_HUB_CACHE" | tee -a "$SETUP_LOG"
 # Current HF CLI is `hf auth ...`. `HF_TOKEN` is preferred on ephemeral rental
 # boxes because it avoids writing secrets into scripts or git. If set, validate
 # and store it under the configured HF_HOME so later AutoModel calls can use it.
+# Trim accidental spaces/newlines from copied tokens. A token like
+# " hf_xxx\n" makes httpx reject the Authorization header before HF sees it.
 if [ -n "${HF_TOKEN:-}" ]; then
+    HF_TOKEN="$(printf '%s' "$HF_TOKEN" | tr -d '[:space:]')"
+    export HF_TOKEN
     echo "HF_TOKEN detected; logging into Hugging Face with hf auth login..." | tee -a "$SETUP_LOG"
     hf auth login --token "$HF_TOKEN" --no-add-to-git-credential 2>&1 | tee -a "$SETUP_LOG"
     hf auth whoami 2>&1 | tee -a "$SETUP_LOG"
