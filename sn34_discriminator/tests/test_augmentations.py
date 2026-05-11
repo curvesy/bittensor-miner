@@ -31,6 +31,16 @@ def test_l4_changes_pixels_for_simple_input() -> None:
     assert list(out.getdata()) != list(_image().getdata())
 
 
+def test_l5_overlay_handles_portrait_images() -> None:
+    cfg = HierarchicalAugmentConfig(level="l5", seed=34)
+    image = Image.new("RGB", (300, 450), color=(128, 96, 64))
+
+    for sample_seed in range(128):
+        out = apply_hierarchical_augmentation(image, cfg, sample_seed=sample_seed)
+        assert out.size == image.size
+        assert out.mode == "RGB"
+
+
 def test_mixed_sampler_can_emit_all_levels() -> None:
     cfg = HierarchicalAugmentConfig(level="mixed", seed=34)
     levels = {sample_level(cfg, __import__("random").Random(seed)) for seed in range(200)}

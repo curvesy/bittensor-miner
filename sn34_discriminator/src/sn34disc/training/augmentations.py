@@ -141,7 +141,7 @@ def _overlay_blend(img: Image.Image, rng: random.Random, alpha_range: tuple[floa
     if np_rng.uniform() < 0.5:
         grad = np.linspace(0, 255, w, dtype=np.float32)[None, :].repeat(h, axis=0)
         if np_rng.uniform() < 0.5:
-            grad = grad.T  # vertical
+            grad = np.linspace(0, 255, h, dtype=np.float32)[:, None].repeat(w, axis=1)
         overlay = np.stack([grad] * 3, axis=-1).astype(np.uint8)
     else:
         small = np_rng.integers(0, 256, size=(max(4, h // 32), max(4, w // 32), 3), dtype=np.uint8)
