@@ -89,6 +89,19 @@ def make_candidate_splits(
         n_gas_train = int(round(train_per_class * gas_fraction))
         n_non_gas_train = train_per_class - n_gas_train
 
+        if n_gas_train > 0 and len(gas_train_pool) == 0:
+            available_weeks = (
+                sorted(str(x) for x in group.loc[is_gas, GAS_WEEK_COL].dropna().unique())
+                if GAS_WEEK_COL in group.columns
+                else []
+            )
+            raise ValueError(
+                "gas_fraction requested GAS train rows, but the non-holdout GAS train pool is empty. "
+                f"target_gas_train={n_gas_train}, holdout_week={holdout_week!r}, "
+                f"available_gas_rows={int(is_gas.sum())}, available_gas_weeks={available_weeks}. "
+                "Download non-holdout GAS weeks or use --no-holdout / a holdout week that exists with enough other weeks."
+            )
+
         if len(non_gas_pool) < n_non_gas_train + val_per_class + cal_per_class:
             raise ValueError(
                 f"non-GAS synthetic pool has {len(non_gas_pool)} rows; needs "

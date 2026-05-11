@@ -25,6 +25,7 @@
 #   GAS_NUM_WEEKS        (default: 4 — enough coverage for F.2 without disk pressure)
 #   GASBENCH_CONCURRENT  (default: 8; lower to 4/2 if a source rate-limits)
 #   GASBENCH_SEED        (default: 34 — keeps non-gasstation sampling deterministic)
+#   GASSTATION_HF_DATASET (default: gasstation/gs-images-v3; GASBench 0.6.6 may point at empty v4)
 #   HF_TOKEN             (optional but recommended for any gated datasets)
 
 set -euo pipefail
@@ -66,6 +67,7 @@ mkdir -p "${GASBENCH_CACHE}"
 GAS_NUM_WEEKS="${GAS_NUM_WEEKS:-4}"
 GASBENCH_CONCURRENT="${GASBENCH_CONCURRENT:-8}"
 GASBENCH_SEED="${GASBENCH_SEED:-34}"
+GASSTATION_HF_DATASET="${GASSTATION_HF_DATASET:-gasstation/gs-images-v3}"
 
 # 2026 HF cache hygiene — share the cache the rent_box_setup.sh seeded, but
 # keep model downloads off the data disk by default.
@@ -95,6 +97,26 @@ if ! python -m gasbench.cli --version >/dev/null 2>&1; then
     echo "so GASBench's pinned torchvision does not conflict with F.2 training)." >&2
     exit 3
 fi
+
+# GASBench 0.6.6 can point image gasstation at gs-images-v4, which currently
+# has no parquet metadata for the downloader. The active image table is v3.
+# Patch the installed YAML in the venv by default; override via env if needed.
+python - <<PY
+from pathlib import Path
+import gasbench
+
+target = "${GASSTATION_HF_DATASET}"
+config = Path(gasbench.__file__).resolve().parent / "dataset" / "configs" / "image_datasets.yaml"
+text = config.read_text()
+old_lines = [line for line in text.splitlines() if "path: gasstation/gs-images-" in line]
+text = text.replace("path: gasstation/gs-images-v4", f"path: {target}")
+text = text.replace("path: gasstation/gs-images-v3", f"path: {target}")
+config.write_text(text)
+print(f"gasstation dataset config: {config}")
+print(f"gasstation dataset path: {target}")
+if old_lines:
+    print("previous gasstation path lines:", old_lines)
+PY
 
 START_TIME="$(date +%s)"
 

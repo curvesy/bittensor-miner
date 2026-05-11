@@ -119,7 +119,7 @@ cp -f "${MANIFESTS}/block_b29_candidate_splits.parquet" \
 
 echo "=== B.2.9 Step 6: validation slices ==="
 python3 -m sn34disc.data.build_validation_slices \
-  "${MANIFESTS}/block_b29_candidate_splits.parquet" \
+  --split-manifest "${MANIFESTS}/block_b29_candidate_splits.parquet" \
   --output-dir "${SLICES}" \
   --report "${REPORTS}/block_b29_validation_slices.json"
 
