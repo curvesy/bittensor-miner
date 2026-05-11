@@ -32,13 +32,37 @@ else
 fi
 PROJECT_DIR="${PROJECT_DIR:-$DEFAULT_PROJECT_DIR}"
 VENV_DIR="$PROJECT_DIR/.venv"
-DEFAULT_DATA_DIR="/data/sn34"
-if mkdir -p "$DEFAULT_DATA_DIR" 2>/dev/null; then
-    DATA_DIR="${DATA_DIR:-$DEFAULT_DATA_DIR}"
-else
-    DATA_DIR="${DATA_DIR:-$HOME/sn34_data}"
+
+# Put the large GASBench image cache on the largest rental-local disk by
+# default. Most providers mount the extra SSD at /ephemeral; the root disk is
+# often only 100GB and cannot hold the full image cache. DATA_DIR still
+# overrides. HuggingFace model cache is intentionally separate below.
+choose_data_dir() {
+    local candidate
+    for candidate in "/ephemeral/sn34_data" "/data/sn34" "$HOME/sn34_data"; do
+        if mkdir -p "$candidate" 2>/dev/null; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+
+        # Some rental images mount /ephemeral owned by root. Use passwordless
+        # sudo only; never block waiting for a password in setup.
+        if command -v sudo >/dev/null 2>&1 \
+            && sudo -n mkdir -p "$candidate" 2>/dev/null \
+            && sudo -n chown -R "$(id -u):$(id -g)" "$candidate" 2>/dev/null; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+
+    echo "ERROR: could not create a writable data directory." >&2
+    return 1
+}
+
+if [ -z "${DATA_DIR:-}" ]; then
+    DATA_DIR="$(choose_data_dir)"
 fi
-HF_CACHE="$DATA_DIR/hf_cache"
+HF_CACHE="${HF_HOME:-$HOME/sn34_hf_cache}"
 DINO_MODEL_ID="facebook/dinov3-vitl16-pretrain-lvd1689m"
 # Modern stable rental default. PyTorch 2.10 supports CUDA 12.8 as a stable
 # build target; keep these overrideable so a rental image can force a newer
@@ -109,9 +133,27 @@ echo "commit: $COMMIT" | tee -a "$SETUP_LOG"
 # ── 4. Directories ────────────────────────────────────────────────────────────
 echo "" | tee -a "$SETUP_LOG"
 echo "[4/9] Creating directories..." | tee -a "$SETUP_LOG"
-mkdir -p "$DATA_DIR"/{hf_cache/hub,hf_cache/datasets,gasbench_cache,checkpoints,manifests}
+mkdir -p "$DATA_DIR/gasbench_cache"
+mkdir -p "$HF_CACHE"/{hub,datasets,xet}
 mkdir -p "$PROJECT_DIR/artifacts"/{reports,packages,calibration,manifests}
 mkdir -p "$REPORT_DIR"
+
+# Keep the common ~/sn34_data path usable while still storing bytes on the
+# selected large disk. Do not overwrite a real existing directory.
+if [ "$DATA_DIR" != "$HOME/sn34_data" ]; then
+    if [ ! -e "$HOME/sn34_data" ]; then
+        ln -s "$DATA_DIR" "$HOME/sn34_data"
+        echo "linked ~/sn34_data -> $DATA_DIR" | tee -a "$SETUP_LOG"
+    elif [ -L "$HOME/sn34_data" ]; then
+        CURRENT_LINK="$(readlink "$HOME/sn34_data" || true)"
+        if [ "$CURRENT_LINK" != "$DATA_DIR" ]; then
+            ln -sfn "$DATA_DIR" "$HOME/sn34_data"
+            echo "updated ~/sn34_data -> $DATA_DIR" | tee -a "$SETUP_LOG"
+        fi
+    else
+        echo "WARNING: $HOME/sn34_data exists and is not a symlink; leaving it untouched." | tee -a "$SETUP_LOG"
+    fi
+fi
 
 # Move log now that report dir exists
 cp "$SETUP_LOG" "$REPORT_DIR/setup_$(date +%Y%m%d_%H%M%S).log" 2>/dev/null || true
@@ -282,6 +324,7 @@ echo "Env vars now active in this shell (also persisted in ~/.bashrc):"
 echo "  SN34_DATA_ROOT  = $DATA_DIR"
 echo "  GASBENCH_CACHE  = $DATA_DIR/gasbench_cache"
 echo "  HF_HOME         = $HF_CACHE"
+echo "  runs/checkpoints = $PROJECT_DIR/runs"
 echo ""
 echo "Next steps (2026 winning recipe):"
 echo "  1. bash scripts/download_data_on_rental.sh   # ~3-5 h, 138 GB"

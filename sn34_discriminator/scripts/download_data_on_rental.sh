@@ -18,7 +18,9 @@
 #   bash scripts/download_data_on_rental.sh --gas-only  # just refresh gasstation weeks
 #
 # Env knobs:
+#   DATA_DIR             (default: /ephemeral/sn34_data, then /data/sn34, then ~/sn34_data)
 #   GASBENCH_CACHE       (default: $DATA_DIR/gasbench_cache)
+#   HF_HOME              (default: ~/sn34_hf_cache; kept off DATA_DIR so /ephemeral is data-only)
 #   GAS_NUM_WEEKS        (default: 8 — pulls 8 most-recent gasstation weeks)
 #   GASBENCH_CONCURRENT  (default: 4)
 #   GASBENCH_SEED        (default: 34 — keeps non-gasstation sampling deterministic)
@@ -44,9 +46,16 @@ if [ -f "${PROJECT_DIR}/.venv/bin/activate" ]; then
     source "${PROJECT_DIR}/.venv/bin/activate"
 fi
 
-# Where to write cache. Same env vars as the trainer, so paths line up.
+# Where to write the large GASBench cache. Same env vars as the trainer, so
+# paths line up. Prefer the large rental SSD; keep HF/model cache separate.
 DEFAULT_DATA_DIR="${HOME}/sn34_data"
-if mkdir -p /data/sn34 2>/dev/null; then
+if mkdir -p /ephemeral/sn34_data 2>/dev/null; then
+    DEFAULT_DATA_DIR="/ephemeral/sn34_data"
+elif command -v sudo >/dev/null 2>&1 \
+    && sudo -n mkdir -p /ephemeral/sn34_data 2>/dev/null \
+    && sudo -n chown -R "$(id -u):$(id -g)" /ephemeral/sn34_data 2>/dev/null; then
+    DEFAULT_DATA_DIR="/ephemeral/sn34_data"
+elif mkdir -p /data/sn34 2>/dev/null; then
     DEFAULT_DATA_DIR="/data/sn34"
 fi
 DATA_DIR="${DATA_DIR:-${DEFAULT_DATA_DIR}}"
@@ -57,8 +66,9 @@ GAS_NUM_WEEKS="${GAS_NUM_WEEKS:-8}"
 GASBENCH_CONCURRENT="${GASBENCH_CONCURRENT:-4}"
 GASBENCH_SEED="${GASBENCH_SEED:-34}"
 
-# 2026 HF cache hygiene — share the cache the rent_box_setup.sh seeded.
-export HF_HOME="${HF_HOME:-${DATA_DIR}/hf_cache}"
+# 2026 HF cache hygiene — share the cache the rent_box_setup.sh seeded, but
+# keep model downloads off the data disk by default.
+export HF_HOME="${HF_HOME:-${HOME}/sn34_hf_cache}"
 export HF_HUB_CACHE="${HF_HUB_CACHE:-${HF_HOME}/hub}"
 export HF_DATASETS_CACHE="${HF_DATASETS_CACHE:-${HF_HOME}/datasets}"
 export HF_XET_CACHE="${HF_XET_CACHE:-${HF_HOME}/xet}"
