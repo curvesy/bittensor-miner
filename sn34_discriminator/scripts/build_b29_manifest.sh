@@ -80,7 +80,8 @@ python3 -m sn34disc.data.dedupe_images \
   "${MANIFESTS}/block_b29_raw.parquet" \
   --output "${MANIFESTS}/block_b29_strict_deduped.parquet" \
   --summary "${REPORTS}/block_b29_dedupe.json" \
-  --drop-exact-duplicates
+  --drop-exact-duplicates \
+  --no-phash
 
 echo "=== B.2.9 Step 3: size filter ==="
 python3 -m sn34disc.data.image_size_filter \

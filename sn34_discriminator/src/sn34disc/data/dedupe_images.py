@@ -25,7 +25,11 @@ def add_dedupe_columns(df: pd.DataFrame, compute_phash: bool = True) -> pd.DataF
     if compute_phash:
         missing = out["phash"].isna() if "phash" in out else [True] * len(out)
         out.loc[missing, "phash"] = out.loc[missing, "local_path"].map(_phash)
-    out["phash_duplicate_count"] = out.groupby("phash", dropna=False)["phash"].transform("count")
+        out["phash_duplicate_count"] = out.groupby("phash", dropna=False)["phash"].transform("count")
+    else:
+        if "phash" not in out:
+            out["phash"] = None
+        out["phash_duplicate_count"] = 0
     return out
 
 
@@ -69,8 +73,9 @@ def main() -> int:
     parser.add_argument("--split-column", default=None)
     parser.add_argument("--drop-exact-duplicates", action="store_true")
     parser.add_argument("--drop-phash-duplicates", action="store_true")
+    parser.add_argument("--no-phash", action="store_true", help="Skip slow perceptual hashing; exact SHA duplicate columns only.")
     args = parser.parse_args()
-    df = add_dedupe_columns(read_table(args.manifest))
+    df = add_dedupe_columns(read_table(args.manifest), compute_phash=not args.no_phash)
     output_df = drop_duplicate_images(df, drop_phash=args.drop_phash_duplicates) if args.drop_exact_duplicates else df
     write_parquet(output_df, args.output)
     summary = {

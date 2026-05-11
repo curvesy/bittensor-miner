@@ -4,7 +4,8 @@
 # 2026 best-practice flow:
 #   1. install gasbench (rent_box_setup.sh installs it separately with --no-deps)
 #   2. run gasbench download --full to populate the static datasets
-#   3. refresh gasstation slice to current week (--num-weeks 8 covers ~2 months)
+#   3. refresh gasstation slice to current week (default 4 weeks; enough for F.2
+#      B.2.9 GAS=30% while fitting 196-300GB rental disks)
 #   4. print summary
 #
 # Wall-clock on a typical rental box (1 Gbps+ internet):
@@ -21,8 +22,8 @@
 #   DATA_DIR             (default: /ephemeral/sn34_data, then /data/sn34, then ~/sn34_data)
 #   GASBENCH_CACHE       (default: $DATA_DIR/gasbench_cache)
 #   HF_HOME              (default: ~/sn34_hf_cache; kept off DATA_DIR so /ephemeral is data-only)
-#   GAS_NUM_WEEKS        (default: 8 — pulls 8 most-recent gasstation weeks)
-#   GASBENCH_CONCURRENT  (default: 4)
+#   GAS_NUM_WEEKS        (default: 4 — enough coverage for F.2 without disk pressure)
+#   GASBENCH_CONCURRENT  (default: 8; lower to 4/2 if a source rate-limits)
 #   GASBENCH_SEED        (default: 34 — keeps non-gasstation sampling deterministic)
 #   HF_TOKEN             (optional but recommended for any gated datasets)
 
@@ -62,8 +63,8 @@ DATA_DIR="${DATA_DIR:-${DEFAULT_DATA_DIR}}"
 GASBENCH_CACHE="${GASBENCH_CACHE:-${DATA_DIR}/gasbench_cache}"
 mkdir -p "${GASBENCH_CACHE}"
 
-GAS_NUM_WEEKS="${GAS_NUM_WEEKS:-8}"
-GASBENCH_CONCURRENT="${GASBENCH_CONCURRENT:-4}"
+GAS_NUM_WEEKS="${GAS_NUM_WEEKS:-4}"
+GASBENCH_CONCURRENT="${GASBENCH_CONCURRENT:-8}"
 GASBENCH_SEED="${GASBENCH_SEED:-34}"
 
 # 2026 HF cache hygiene — share the cache the rent_box_setup.sh seeded, but
